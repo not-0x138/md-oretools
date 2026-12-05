@@ -105,7 +105,7 @@ async function fetchHtml(url) {
 }
 
 /**
- * Game8 環境最強ランキング早見表から Tier1〜Tier4 のテーマ一覧を抽出する。
+ * Game8 環境最強ランキング早見表から Tier1〜Tier5 のテーマ一覧を抽出する。
  */
 function parseDeckTierTable(html) {
   const start = html.indexOf("環境最強ランキング早見表");
@@ -123,6 +123,7 @@ function parseDeckTierTable(html) {
     { key: "tier2", marker: "Tier2" },
     { key: "tier3", marker: "Tier3" },
     { key: "tier4", marker: "Tier4" },
+    { key: "tier5", marker: "Tier5" },
   ];
 
   const tiers = [];
@@ -135,7 +136,7 @@ function parseDeckTierTable(html) {
     }
     const nextIdx = next
       ? section.indexOf(`>${next.marker}<`, curIdx)
-      : section.indexOf("Tier5", curIdx);
+      : section.length;
     const slice = section.slice(curIdx, nextIdx > curIdx ? nextIdx : undefined);
 
     const seen = new Set();
@@ -154,6 +155,65 @@ function parseDeckTierTable(html) {
   }
 
   return { updatedDate, tiers };
+}
+
+/**
+ * Game8「新たに登場・強化されたデッキ」セクションから
+ * 新パックごとの登場・強化テーマ（仮評価含む）を抽出する。
+ */
+function parseNewlyAddedDecks(html) {
+  const start = html.indexOf("新たに登場・強化されたデッキ");
+  if (start < 0) {
+    return [];
+  }
+  const end = html.indexOf("環境最強デッキランキング早見表", start);
+  const section = html.slice(start, end > start ? end : start + 15000);
+
+  const results = [];
+  let currentPack = "新パック";
+  const seenUrls = new Set();
+
+  const cellRegex = /<(th|td)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+  for (const match of section.matchAll(cellRegex)) {
+    const tag = match[1].toLowerCase();
+    const inner = match[2];
+    if (tag === "th") {
+      const heading = inner.replace(/<[^>]+>/g, "").trim();
+      if (heading) {
+        currentPack = heading;
+      }
+      continue;
+    }
+
+    const linkMatch = inner.match(
+      /<a[^>]+href="(https:\/\/game8\.jp\/yugioh-masterduel\/\d+)"[^>]*>([\s\S]*?)<\/a>/i,
+    );
+    if (!linkMatch) {
+      continue;
+    }
+    const url = linkMatch[1];
+    const name = linkMatch[2].replace(/<[^>]+>/g, "").trim();
+    if (!name || name === "-" || seenUrls.has(url)) {
+      continue;
+    }
+    seenUrls.add(url);
+
+    const ratingText = inner.match(/【([^】]+)】/)?.[1]?.trim() ?? "評価未定";
+    const tierMatch = ratingText.match(/Tier\s*([1-5])/i);
+    const tier = tierMatch ? `tier${tierMatch[1]}` : "other";
+    const isProvisional = ratingText.includes("仮");
+
+    results.push({
+      name,
+      url,
+      pack: currentPack,
+      ratingText,
+      tier,
+      isProvisional,
+    });
+  }
+
+  return results;
 }
 
 /**
@@ -202,31 +262,92 @@ function parseHandTrapRanking(html) {
   return { updatedDate, traps };
 }
 
+const TOP_TIERS = new Set(["tier1", "tier2", "tier3", "tier4"]);
+
 function buildReport({
   localTemplates,
   localHandTraps,
   deckRanking,
+  newlyAddedDecks,
   handTrapRanking,
 }) {
   const missingDecks = [];
   const tierChanges = [];
+  const seenMissingUrls = new Set();
+  const seenChangedThemes = new Set();
+  const matchedRemoteIds = new Set();
 
   for (const group of deckRanking.tiers) {
     for (const remote of group.decks) {
       const norm = normalizeName(remote.name);
-      const matched = localTemplates.find((tpl) =>
-        tpl.normalizedNames.has(norm),
-      );
+      // テーマ名の完全一致を優先し、別名（例: VSK9 の alias "VS" / "K9"）による下位 Tier 誤検知を防ぐ
+      const matched =
+        localTemplates.find((tpl) => normalizeName(tpl.themeName) === norm) ??
+        localTemplates.find((tpl) => tpl.normalizedNames.has(norm));
       if (!matched) {
-        missingDecks.push(remote);
-      } else if (matched.tier !== remote.tier) {
-        tierChanges.push({
-          themeName: matched.themeName,
-          localTier: matched.tier,
-          remoteTier: remote.tier,
-          url: remote.url,
-        });
+        if (TOP_TIERS.has(remote.tier)) {
+          missingDecks.push(remote);
+          seenMissingUrls.add(remote.url);
+        }
+      } else if (!matchedRemoteIds.has(matched.id)) {
+        matchedRemoteIds.add(matched.id);
+        if (matched.tier !== remote.tier) {
+          tierChanges.push({
+            themeName: matched.themeName,
+            localTier: matched.tier,
+            remoteTier: remote.tier,
+            ratingText: TIER_LABELS[remote.tier],
+            url: remote.url,
+          });
+          seenChangedThemes.add(matched.themeName);
+        }
       }
+    }
+  }
+
+  // ローカルで Tier 1〜4 に設定されているが、最新の Tier 1〜5 表から消えた（ランク外降格）テーマを検知
+  for (const tpl of localTemplates) {
+    if (
+      TOP_TIERS.has(tpl.tier) &&
+      !matchedRemoteIds.has(tpl.id) &&
+      !seenChangedThemes.has(tpl.themeName)
+    ) {
+      tierChanges.push({
+        themeName: tpl.themeName,
+        localTier: tpl.tier,
+        remoteTier: "other",
+        ratingText: "ランク外",
+        url: DECK_RANKING_URL,
+      });
+      seenChangedThemes.add(tpl.themeName);
+    }
+  }
+
+  // 「新たに登場・強化されたデッキ」セクションの上位テーマ（Tier 1〜4・仮評価含む）を検知
+  const newFeaturedDecks = [];
+  for (const item of newlyAddedDecks) {
+    if (!TOP_TIERS.has(item.tier)) {
+      continue;
+    }
+    const norm = normalizeName(item.name);
+    const matched = localTemplates.find((tpl) => tpl.normalizedNames.has(norm));
+    if (!matched) {
+      if (!seenMissingUrls.has(item.url)) {
+        newFeaturedDecks.push(item);
+        seenMissingUrls.add(item.url);
+      }
+    } else if (
+      matched.tier !== item.tier &&
+      !seenChangedThemes.has(matched.themeName)
+    ) {
+      tierChanges.push({
+        themeName: matched.themeName,
+        localTier: matched.tier,
+        remoteTier: item.tier,
+        ratingText: item.ratingText,
+        url: item.url,
+      });
+      seenChangedThemes.add(matched.themeName);
     }
   }
 
@@ -236,6 +357,7 @@ function buildReport({
 
   const hasChanges =
     missingDecks.length > 0 ||
+    newFeaturedDecks.length > 0 ||
     tierChanges.length > 0 ||
     missingHandTraps.length > 0;
 
@@ -251,9 +373,22 @@ function buildReport({
 
   if (!hasChanges) {
     lines.push(
-      "Tier 1〜Tier 4 のデッキおよび上位手札誘発に未反映の差分はありません。",
+      "Tier 1〜Tier 4 のデッキ（新登場・仮評価含む）および上位手札誘発に未反映の差分はありません。",
     );
   } else {
+    if (newFeaturedDecks.length > 0) {
+      lines.push(
+        "### 新たに登場・強化された注目テーマ（Tier 1〜4・仮評価含む）",
+        "",
+      );
+      for (const d of newFeaturedDecks) {
+        lines.push(
+          `- [ ] **${d.name}**（${d.ratingText} / ${d.pack}） - ${d.url}`,
+        );
+      }
+      lines.push("");
+    }
+
     if (missingDecks.length > 0) {
       lines.push("### 未登録の環境上位テーマ（Tier 1〜Tier 4）", "");
       for (const d of missingDecks) {
@@ -266,7 +401,7 @@ function buildReport({
       lines.push("### Tier 変動が検知された既存テーマ", "");
       for (const c of tierChanges) {
         lines.push(
-          `- [ ] **${c.themeName}**: ${TIER_LABELS[c.localTier] ?? c.localTier} → **${TIER_LABELS[c.remoteTier]}**`,
+          `- [ ] **${c.themeName}**: ${TIER_LABELS[c.localTier] ?? c.localTier} → **${c.ratingText}**`,
         );
       }
       lines.push("");
@@ -289,6 +424,7 @@ function buildReport({
 
   return {
     hasChanges,
+    newFeaturedDecks,
     missingDecks,
     tierChanges,
     missingHandTraps,
@@ -322,12 +458,14 @@ async function main() {
   ]);
 
   const deckRanking = parseDeckTierTable(deckHtml);
+  const newlyAddedDecks = parseNewlyAddedDecks(deckHtml);
   const handTrapRanking = parseHandTrapRanking(handTrapHtml);
 
   const report = buildReport({
     localTemplates,
     localHandTraps,
     deckRanking,
+    newlyAddedDecks,
     handTrapRanking,
   });
 

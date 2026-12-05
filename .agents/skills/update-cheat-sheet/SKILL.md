@@ -10,7 +10,7 @@ description: >-
 ## 1. 事前準備・差分確認
 
 1. 最新の `main` から作業ブランチを作成する（例: `chore/update-cheat-sheet-YYYYMM` または `feat/cheat-sheet-meta-update`）。
-2. 以下の差分チェックスクリプトを実行し、最新環境との差分（未登録の Tier 1〜4 テーマ・Tier 変動・未登録の上位手札誘発）を把握する。
+2. 以下の差分チェックスクリプトを実行し、最新環境との差分（新パック登場・強化の注目テーマ、未登録の Tier 1〜4 テーマ、Tier 1〜5・ランク外への変動、未登録の上位手札誘発）を把握する。
 
 ```powershell
 node scripts/check-meta-updates.mjs
