@@ -279,6 +279,76 @@ export const TOP_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
     ),
     updatedAt: TEMPLATE_TIMESTAMP,
   },
+  {
+    id: "tpl-ritual-of-light-and-darkness",
+    themeName: "光と闇の儀式",
+    aliases: [
+      "ひかりとやみのぎしき",
+      "カオスソルジャー",
+      "ブラックカオス",
+      "二つの心",
+      "グリフォー",
+    ],
+    signatureCards: [
+      "グリフォー",
+      "超魔剣士ブラック・カオス",
+      "混沌の魔王－スカル・デーモン",
+      "黒き混沌の魔術師ブラック・カオス",
+      "光と闇の戦士カオス・ソルジャー",
+      "二つの心",
+      "光と闇の儀式",
+      "朽ちた祭儀要録",
+    ],
+    tier: "tier2",
+    deckType: "ミッド型",
+    summonMethods: ["儀式", "融合"],
+    summary:
+      "永続罠「二つの心」を軸にブラック・カオスや相手ターン着地のカオス・ソルジャーで戦う儀式テーマ。ブラック・カオスで耐性が付く前に幽鬼うさぎ等で「二つの心」を破壊するか、グリフォー・超魔剣士のアクセスを止める。",
+    handTraps: createStandardHandTrapMemos({
+      urara: {
+        target:
+          "グリフォー / 超魔剣士ブラック・カオス / 朽ちた祭儀要録（二つの心アクセス阻止）",
+        priority: "high",
+      },
+      "maxx-c": {
+        target: "儀式召喚・融合展開・相手ターンのカオス・ソルジャー特殊召喚時",
+        priority: "medium",
+      },
+      fuwalos: {
+        target:
+          "デッキ・EXからの展開開始時（ドラグーン等の融合を絡める構築に有効）",
+        priority: "medium",
+      },
+      "imperm-veiler": {
+        target:
+          "グリフォー / 混沌の魔王－スカル・デーモン / 黒き混沌の魔術師ブラック・カオス",
+        priority: "high",
+      },
+      impulse: {
+        target: "光と闇の儀式 / 二つの心からのカオス・ソルジャー特殊召喚効果",
+        priority: "high",
+      },
+      ogre: {
+        target:
+          "二つの心（ブラック・カオス着地前に破壊するのが最優先・着地後は破壊耐性に注意）",
+        priority: "high",
+      },
+      belle: {
+        target:
+          "混沌の魔王－スカル・デーモンの墓地回収 / 墓地からの蘇生・回収効果",
+        priority: "medium",
+      },
+      nibiru: {
+        target: "召喚回数が5回未満で止まりやすいため優先度低め",
+        priority: "low",
+      },
+      droll: {
+        target: "グリフォーや祭儀要録の最初のサーチ後（儀式パーツ確保を阻害）",
+        priority: "medium",
+      },
+    }),
+    updatedAt: "2026-12-05T00:00:00.000Z",
+  },
 
   // --- Tier 3 ---
   {
@@ -647,5 +717,85 @@ export const TOP_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
       ],
     ),
     updatedAt: TEMPLATE_TIMESTAMP,
+  },
+  {
+    id: "tpl-sacred-beasts",
+    themeName: "三幻魔",
+    aliases: [
+      "さんげんま",
+      "ウリア",
+      "ハモン",
+      "ラビエル",
+      "三幻魔の失楽園",
+      "三幻魔解放",
+    ],
+    signatureCards: [
+      "劫火の三幻魔－神炎皇ウリア",
+      "罪禍の三幻魔－降雷皇ハモン",
+      "無窮の三幻魔－幻魔皇ラビエル",
+      "三幻魔の操世者",
+      "三幻魔の殉教者",
+      "三幻魔の失楽園",
+      "三幻魔解放",
+      "三幻魔合殺",
+      "三幻魔の霹靂",
+    ],
+    tier: "tier3",
+    deckType: "ミッド型",
+    summonMethods: ["融合", "効果モンスター"],
+    summary:
+      "豊富なサーチから同名カード3枚と「三幻魔の失楽園」を揃え、ドローと混沌の三幻魔融合へ繋ぐテーマ。初動の「三幻魔解放」へのうららやドロールでのサーチ封鎖、失楽園への幽鬼うさぎが直撃する。",
+    handTraps: createStandardHandTrapMemos(
+      {
+        urara: {
+          target:
+            "三幻魔解放（最優先） / レベル10三幻魔のサーチ効果 / 三幻魔の失楽園のドロー",
+          priority: "high",
+        },
+        "maxx-c": {
+          target: "三幻魔の失楽園の特殊召喚効果・三幻魔合殺の融合発動時",
+          priority: "medium",
+        },
+        fuwalos: {
+          target:
+            "デッキからの展開・EXからの融合連打時（ドロー数はやや控えめ）",
+          priority: "low",
+        },
+        "imperm-veiler": {
+          target: "三幻魔の操世者 / 場に着地した展開要員・制圧モンスター",
+          priority: "high",
+        },
+        impulse: {
+          target: "三幻魔の失楽園の特殊召喚 / 三幻魔合殺の融合召喚",
+          priority: "high",
+        },
+        ogre: {
+          target: "三幻魔の失楽園（最優先で破壊） / 条件達成用の場のカード",
+          priority: "high",
+        },
+        belle: {
+          target: "墓地からの蘇生・回収効果",
+          priority: "medium",
+        },
+        nibiru: {
+          target: "5回召喚到達しにくいため優先度低め",
+          priority: "low",
+        },
+        droll: {
+          target:
+            "三幻魔解放や手札三幻魔の最初のサーチ後（連続サーチと失楽園ドローをまとめて封鎖）",
+          priority: "high",
+        },
+      },
+      [
+        {
+          id: "purge",
+          label: "聖王の粉砕",
+          target: "三幻魔解放や三幻魔のサーチ・失楽園のドロー効果を無効",
+          priority: "high",
+        },
+      ],
+    ),
+    updatedAt: "2026-12-05T00:00:00.000Z",
   },
 ];

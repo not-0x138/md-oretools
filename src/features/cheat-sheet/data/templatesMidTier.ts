@@ -439,6 +439,90 @@ export const MID_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
     updatedAt: TEMPLATE_TIMESTAMP,
   },
 
+  {
+    id: "tpl-synchron",
+    themeName: "シンクロン",
+    aliases: [
+      "しんくろん",
+      "ジャンクスピーダー",
+      "ジャンド",
+      "スターダスト",
+      "シンクロフェローズ",
+    ],
+    signatureCards: [
+      "ジャンク・スピーダー",
+      "スタージャンク・シンクロン",
+      "スターダスト・シンクロン",
+      "ジャンク・シンクロン",
+      "ジェット・シンクロン",
+      "アサルト・シンクロン",
+      "フルスピード・ウォリアー",
+      "シンクロ・フェローズ",
+      "ジャンク・シグナル",
+    ],
+    tier: "tier4",
+    deckType: "展開型",
+    summonMethods: ["シンクロ"],
+    summary:
+      "「ジャンク・スピーダー」の大量リクルートから連続シンクロで制圧盤面を作る展開テーマ。スピーダーへの泡影・うらら・霊王の波動が最大の急所（虹光の宣告者やチェーン隠しでのケアには注意）。増殖するG・フワロスも致命傷。",
+    handTraps: createStandardHandTrapMemos(
+      {
+        urara: {
+          target:
+            "ジャンク・スピーダー（最優先・チェーン隠し時はシンクロ・フェローズやジャンク・マイスター）",
+          priority: "high",
+        },
+        "maxx-c": {
+          target:
+            "チューナー展開・ジャンク・スピーダーS召喚前（展開回数が非常に多く致命傷）",
+          priority: "high",
+        },
+        fuwalos: {
+          target:
+            "ジャンク・スピーダー着地前（デッキ・EX双方から大量ドローが狙える）",
+          priority: "high",
+        },
+        "imperm-veiler": {
+          target:
+            "ジャンク・スピーダー（最優先・虹光の宣告者が立つ前に撃つ） / ジャンク・コンバーター",
+          priority: "high",
+        },
+        impulse: {
+          target: "ジャンク・スピーダーのリクルート効果（最優先）",
+          priority: "high",
+        },
+        ogre: {
+          target: "場に残る展開サポート・起動効果持ちシンクロ体",
+          priority: "low",
+        },
+        belle: {
+          target:
+            "ジャンク・シンクロン / ジェット・シンクロン / スターダスト・シンクロンの蘇生",
+          priority: "medium",
+        },
+        nibiru: {
+          target:
+            "ジャンク・スピーダー解決直後（バロネスやクリスタルウィング等の万能無効成立前に一掃）",
+          priority: "high",
+        },
+        droll: {
+          target:
+            "シンクロ・フェローズや増援・調律のサーチ後（初動パーツ集めを阻害）",
+          priority: "medium",
+        },
+      },
+      [
+        {
+          id: "purulia",
+          label: "マルチャミー・プルリア",
+          target: "手札からの特殊召喚を多用する展開ルートでドローを狙える",
+          priority: "medium",
+        },
+      ],
+    ),
+    updatedAt: "2026-12-05T00:00:00.000Z",
+  },
+
   // --- Tier 5（前半） ---
   {
     id: "tpl-ryzeal",

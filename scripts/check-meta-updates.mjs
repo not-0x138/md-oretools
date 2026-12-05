@@ -305,7 +305,40 @@ function buildReport({
     }
   }
 
-  // ローカルで Tier 1〜4 に設定されているが、最新の Tier 1〜5 表から消えた（ランク外降格）テーマを検知
+  // 「新たに登場・強化されたデッキ」セクションの上位テーマ（Tier 1〜4・仮評価含む）を検知
+  const newFeaturedDecks = [];
+  for (const item of newlyAddedDecks) {
+    if (!TOP_TIERS.has(item.tier)) {
+      continue;
+    }
+    const norm = normalizeName(item.name);
+    const matched =
+      localTemplates.find((tpl) => normalizeName(tpl.themeName) === norm) ??
+      localTemplates.find((tpl) => tpl.normalizedNames.has(norm));
+    if (!matched) {
+      if (!seenMissingUrls.has(item.url)) {
+        newFeaturedDecks.push(item);
+        seenMissingUrls.add(item.url);
+      }
+    } else {
+      matchedRemoteIds.add(matched.id);
+      if (
+        matched.tier !== item.tier &&
+        !seenChangedThemes.has(matched.themeName)
+      ) {
+        tierChanges.push({
+          themeName: matched.themeName,
+          localTier: matched.tier,
+          remoteTier: item.tier,
+          ratingText: item.ratingText,
+          url: item.url,
+        });
+        seenChangedThemes.add(matched.themeName);
+      }
+    }
+  }
+
+  // ローカルで Tier 1〜4 に設定されているが、最新の Tier 1〜5 表にも新登場セクションにも載っていない（ランク外降格）テーマを検知
   for (const tpl of localTemplates) {
     if (
       TOP_TIERS.has(tpl.tier) &&
@@ -320,34 +353,6 @@ function buildReport({
         url: DECK_RANKING_URL,
       });
       seenChangedThemes.add(tpl.themeName);
-    }
-  }
-
-  // 「新たに登場・強化されたデッキ」セクションの上位テーマ（Tier 1〜4・仮評価含む）を検知
-  const newFeaturedDecks = [];
-  for (const item of newlyAddedDecks) {
-    if (!TOP_TIERS.has(item.tier)) {
-      continue;
-    }
-    const norm = normalizeName(item.name);
-    const matched = localTemplates.find((tpl) => tpl.normalizedNames.has(norm));
-    if (!matched) {
-      if (!seenMissingUrls.has(item.url)) {
-        newFeaturedDecks.push(item);
-        seenMissingUrls.add(item.url);
-      }
-    } else if (
-      matched.tier !== item.tier &&
-      !seenChangedThemes.has(matched.themeName)
-    ) {
-      tierChanges.push({
-        themeName: matched.themeName,
-        localTier: matched.tier,
-        remoteTier: item.tier,
-        ratingText: item.ratingText,
-        url: item.url,
-      });
-      seenChangedThemes.add(matched.themeName);
     }
   }
 
