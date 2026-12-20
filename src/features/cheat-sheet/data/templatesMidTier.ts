@@ -1,135 +1,474 @@
 import { createStandardHandTrapMemos } from "../domain/search";
 import type { CheatSheetEntry } from "../domain/types";
 
-const TEMPLATE_TIMESTAMP = "2026-11-27T00:00:00.000Z";
+const TEMPLATE_TIMESTAMP = "2026-12-20T00:00:00.000Z";
 
 /**
- * Tier 4 全6テーマ ＋ Tier 5 前半の環境人気テーマ（計13テーマ）
+ * Tier 4 全5テーマ ＋ Tier 5 前半の環境人気テーマ（計17テーマ）
  */
 export const MID_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
   // --- Tier 4 ---
   {
-    id: "tpl-killer-tune",
-    themeName: "キラーチューン",
-    aliases: ["キラチュ", "トラックメイカー", "ジュークジョイント"],
+    id: "tpl-branded",
+    themeName: "烙印",
+    aliases: ["デスピア", "アルバス", "烙印ビーステッド"],
     signatureCards: [
-      "キラーチューン・ミクス",
-      "キラーチューン・レコ",
-      "キラーチューン・キュー",
-      "キラーチューン・クリップ",
-      "キラーチューン・ロタリー",
-      "キラーチューン・シンクロ",
-      "ジュークジョイント“Killer Tune”",
+      "烙印融合",
+      "烙印の気炎",
+      "デスピアの導化アルベル",
+      "アルバスの落胤",
+      "白き竜の落胤",
+      "氷剣竜ミラジェイド",
+      "赫の聖女カルテシア",
+      "導きの聖女クエム",
     ],
     tier: "tier4",
-    deckType: "展開型",
-    summonMethods: ["シンクロ"],
+    deckType: "ミッド型",
+    summonMethods: ["融合"],
     summary:
-      "チューナー同士で手札シンクロ・相手ターンシンクロを行うテーマ。初動下級（ミクス・レコ・キュー）のサーチやトラックメイカーへの着地妨害で展開を寸断したい。",
+      "「烙印融合」まで灰流うららや霊王の波動を温存するのが最優先。気炎スタートの場合は気炎を止める選択肢もある。墓地融合・蘇生へのわらしやビーステッドも強力。",
     handTraps: createStandardHandTrapMemos({
       urara: {
-        target:
-          "キラーチューン・ミクス / レコ / キュー / キラーチューン・シンクロ",
+        target: "烙印融合（最優先・基本温存） / 烙印の気炎",
         priority: "high",
       },
       "maxx-c": {
-        target: "初動展開・手札シンクロ開始時（相手ターンSでもドロー可能）",
-        priority: "high",
+        target: "烙印融合チェーン / 赫の聖女カルテシア特殊召喚時",
+        priority: "medium",
       },
       fuwalos: {
-        target: "EXからの連続シンクロ展開前（非常に有効）",
-        priority: "high",
+        target: "EXからの融合連打前（特に展開が伸びる手札に対して有効）",
+        priority: "medium",
       },
       "imperm-veiler": {
-        target: "キラーチューン・ミクス / レコ / トラックメイカー",
+        target: "デスピアの導化アルベル / 神炎竜ルベリオン / 導きの聖女クエム",
         priority: "high",
       },
       impulse: {
-        target: "キューのリクルート / 相手ターンシンクロ効果",
+        target: "烙印融合（最優先） / 赫の烙印 / 導きの聖女クエムの蘇生",
         priority: "high",
       },
       ogre: {
-        target: "ジュークジョイント / 場で起動するシンクロモンスター",
-        priority: "medium",
+        target: "失烙印 / 赫の聖女カルテシアの起動効果",
+        priority: "low",
       },
       belle: {
-        target: "墓地からの回収・蘇生効果",
+        target: "赫の烙印 / 烙印追放 / 導きの聖女クエムの蘇生効果",
+        priority: "high",
+      },
+      nibiru: {
+        target: "5回召喚到達しづらいため優先度低め（展開が伸びた時のみ）",
+        priority: "low",
+      },
+      droll: {
+        target:
+          "烙印開幕やアルベルサーチ後（ただし烙印融合は止まらない点に注意）",
+        priority: "low",
+      },
+    }),
+    updatedAt: TEMPLATE_TIMESTAMP,
+  },
+  {
+    id: "tpl-artmegia",
+    themeName: "アルトメギア",
+    aliases: ["神芸学徒", "神芸学都", "メディウス"],
+    signatureCards: [
+      "神芸学都アルトメギア",
+      "神芸学徒 ファインメルト",
+      "神芸学徒 グラフレア",
+      "神芸学徒 リテラ",
+      "アルトメギアの獄神獣",
+      "アルトメギア・バーニッシュ－改変－",
+      "無垢なる者 メディウス",
+    ],
+    tier: "tier4",
+    deckType: "ミッド型",
+    summonMethods: ["融合", "リンク"],
+    summary:
+      "フィールド魔法「神芸学都アルトメギア」による連続サーチで複数種族を揃えて制圧する融合テーマ。学都への妨害とドロールによるサーチ封鎖が最優先。",
+    handTraps: createStandardHandTrapMemos({
+      urara: {
+        target: "神芸学都アルトメギアのサーチ / バーニッシュ－改変－ / 獄神獣",
+        priority: "high",
+      },
+      "maxx-c": {
+        target: "特殊召喚効果チェーン（複数展開するため通りやすい）",
+        priority: "high",
+      },
+      fuwalos: {
+        target: "融合・リンク展開に入るタイミング",
+        priority: "high",
+      },
+      "imperm-veiler": {
+        target: "無垢なる者 メディウス / ファインメルト / リテラ",
+        priority: "high",
+      },
+      impulse: {
+        target: "融合召喚・リクルートを含む展開効果",
+        priority: "high",
+      },
+      ogre: {
+        target: "神芸学都アルトメギア（サーチ効果発動時に破壊が直撃）",
+        priority: "high",
+      },
+      belle: {
+        target: "墓地からの蘇生・融合素材回収効果",
         priority: "medium",
       },
       nibiru: {
-        target: "シンクロ連打の5体目（相手ターンS妨害が整う前に流す）",
+        target: "制圧融合モンスターの無効効果が並ぶ前に5体目で発動",
         priority: "high",
       },
       droll: {
-        target: "ミクスやレコの最初のサーチ後（手札シンクロ素材確保を阻害）",
+        target: "学都などの最初のサーチ後（連続サーチを丸ごと封鎖できる）",
         priority: "high",
       },
     }),
     updatedAt: TEMPLATE_TIMESTAMP,
   },
   {
-    id: "tpl-blitzkrieg",
-    themeName: "ブリッツクリーク",
-    aliases: ["雷族", "クーロン", "ブリッツ"],
+    id: "tpl-fairy-tail",
+    themeName: "妖精伝姫",
+    aliases: ["フェアリーテイル", "シラユキ", "カグヤ", "マチリル"],
     signatureCards: [
-      "エミ・ブリッツクリーク",
-      "グレイン・ブリッツクリーク",
-      "クラック・ブリッツクリーク",
-      "サージ・ブリッツクリーク",
-      "ウィスカ・ブリッツクリーク",
-      "天空城塞クーロン",
-      "神鳴り",
+      "妖精伝姫－シラユキ",
+      "妖精伝姫－カグヤ",
+      "妖精伝姫－マチリル",
+      "指環の精霊ジーニャ",
+      "妖精伝姫－ターリア",
+      "妖精伝姫－シンデレラ",
     ],
     tier: "tier4",
     deckType: "ミッド型",
-    summonMethods: ["効果モンスター"],
+    summonMethods: ["融合", "エクシーズ"],
     summary:
-      "場のカードを対象破壊しながら手札から雷族を連続展開するテーマ。手札からの特殊召喚が主軸のため増殖するGとプルリアが直撃する一方、フワロスは刺さりにくい点に注意。",
+      "攻撃力1850の魔法使い族を軸に、相手モンスターを巻き込む融合やシラユキの妨害で戦うテーマ。召喚時サーチへの無効妨害と、墓地シラユキへの対処が重要。",
+    handTraps: createStandardHandTrapMemos({
+      urara: {
+        target: "妖精伝姫－カグヤ / マチリルのサーチ・展開効果",
+        priority: "high",
+      },
+      "maxx-c": {
+        target: "展開効果チェーン / マギストス等の混合ギミック展開時",
+        priority: "medium",
+      },
+      fuwalos: {
+        target: "EXからの融合・エクシーズ展開に入るタイミング",
+        priority: "medium",
+      },
+      "imperm-veiler": {
+        target: "妖精伝姫－カグヤ / マチリル / ゾロア等の展開起点",
+        priority: "high",
+      },
+      impulse: {
+        target: "妖精伝姫－シラユキの蘇生 / 融合・特殊召喚効果",
+        priority: "high",
+      },
+      ogre: {
+        target: "装備・永続系サポート / 場で発動したカグヤ",
+        priority: "medium",
+      },
+      belle: {
+        target: "妖精伝姫－シラユキの墓地蘇生効果",
+        priority: "high",
+      },
+      nibiru: {
+        target: "展開が伸びる混合型の場合のみ5体目で発動",
+        priority: "low",
+      },
+      droll: {
+        target: "カグヤやマチリルの最初のサーチ後",
+        priority: "medium",
+      },
+    }),
+    updatedAt: TEMPLATE_TIMESTAMP,
+  },
+  {
+    id: "tpl-sky-striker",
+    themeName: "閃刀姫",
+    aliases: ["せんとうき", "レイ", "エンゲージ", "カガリ"],
+    signatureCards: [
+      "閃刀姫－レイ",
+      "閃刀姫－ロゼ",
+      "閃刀起動－エンゲージ",
+      "閃刀起動－リンケージ",
+      "閃刀機－ウィドウアンカー",
+      "閃刀機－ホーネットビット",
+      "閃刀亜式－レムニスゲート",
+      "閃刀姫－カガリ",
+      "閃刀姫－シズク",
+    ],
+    tier: "tier4",
+    deckType: "ミッド型",
+    summonMethods: ["リンク"],
+    summary:
+      "エンゲージのサーチと墓地レイの自己蘇生で戦う魔法軸リンクテーマ。エンゲージを止めることと、墓地のレイを除外して後続を断つことが攻略の鍵。",
     handTraps: createStandardHandTrapMemos(
       {
         urara: {
-          target: "サーチ効果持ちのブリッツクリーク / 天空城塞クーロン",
+          target: "閃刀起動－エンゲージ（最優先） / 閃刀姫－シズク",
           priority: "high",
         },
         "maxx-c": {
-          target: "手札公開からの共通展開効果チェーン（手札SSが多く高効率）",
-          priority: "high",
+          target:
+            "リンケージやホーネットビット発動時（ドロー枚数は伸びにくい）",
+          priority: "low",
         },
         fuwalos: {
-          target:
-            "手札からの特殊召喚中心のためドロー対象外になりやすい（注意）",
+          target: "リンク召喚連打時（ただし1〜2ドローで止まりやすい）",
           priority: "low",
         },
         "imperm-veiler": {
-          target: "場に着地した展開・サーチ要員のブリッツクリーク",
-          priority: "medium",
-        },
-        impulse: {
-          target: "手札からの共通特殊召喚効果（展開と破壊を同時にストップ）",
+          target: "閃刀姫－カガリ（エンゲージ回収阻止） / 閃刀姫－シズク",
           priority: "high",
         },
+        impulse: {
+          target: "閃刀起動－リンケージ / レイの墓地蘇生効果",
+          priority: "medium",
+        },
         ogre: {
-          target: "天空城塞クーロン / 場で起動する効果",
+          target: "マルチロール / エリアゼロの起動効果",
           priority: "medium",
         },
         belle: {
-          target: "墓地回収・蘇生効果",
-          priority: "low",
+          target: "閃刀姫－カガリの墓地回収 / レイの墓地蘇生 / レムニスゲート",
+          priority: "high",
         },
         nibiru: {
-          target: "手札展開で5体並んだタイミング",
-          priority: "medium",
+          target: "召喚回数が少なく発動機会はほぼない",
+          priority: "low",
         },
         droll: {
-          target: "最初のサーチ後（手札リソース補充を止めて息切れさせる）",
+          target:
+            "エンゲージや増援の最初のサーチ後（連打・ドローを完全に封鎖）",
           priority: "high",
         },
       },
       [
         {
-          id: "purulia",
-          label: "マルチャミー・プルリア",
-          target: "手札からの特殊召喚連打に大量ドローが狙える特効カード",
+          id: "bystial",
+          label: "深淵の獣（ビーステッド）",
+          target:
+            "墓地の閃刀姫－レイ（闇属性）をフリーチェーン除外して継戦を断つ",
+          priority: "high",
+        },
+        {
+          id: "dd-crow",
+          label: "D.D.クロウ",
+          target: "墓地の閃刀姫－レイ / カガリ対象のエンゲージを除外",
+          priority: "high",
+        },
+      ],
+    ),
+    updatedAt: TEMPLATE_TIMESTAMP,
+  },
+  {
+    id: "tpl-train",
+    themeName: "列車",
+    aliases: [
+      "れっしゃ",
+      "ランク10",
+      "グスタフマックス",
+      "緊急ダイヤ",
+      "特別ダイヤ",
+      "ブルートラベラー",
+    ],
+    signatureCards: [
+      "夜光列車ブルートラベラー",
+      "爆走軌道フライング・ペガサス",
+      "重機貨列車デリックレーン",
+      "弾丸特急バレット・ライナー",
+      "特別ダイヤ",
+      "緊急ダイヤ",
+      "転回操車",
+      "超弩級砲塔列車グスタフ・マックス",
+      "No.81 超弩級砲塔列車スペリオル・ドーラ",
+    ],
+    tier: "tier4",
+    deckType: "ミッド型",
+    summonMethods: ["エクシーズ", "リンク"],
+    summary:
+      "地属性・機械族のレベル10展開からランク10エクシーズの制圧や高火力ワンキルを狙うテーマ。先攻でも緊急ダイヤへ繋げる特別ダイヤや転回操車を止めることが最優先で、ドロールや墓地メタも有効。",
+    handTraps: createStandardHandTrapMemos(
+      {
+        urara: {
+          target: "緊急ダイヤ（最優先） / 特別ダイヤ / 転回操車のサーチ効果",
+          priority: "high",
+        },
+        "maxx-c": {
+          target:
+            "緊急ダイヤ・夜光列車ブルートラベラー発動時（特殊召喚回数が多い展開型に直撃）",
+          priority: "high",
+        },
+        fuwalos: {
+          target: "緊急ダイヤやランク10エクシーズ・リンク展開に入るタイミング",
+          priority: "high",
+        },
+        "imperm-veiler": {
+          target:
+            "爆走軌道フライング・ペガサス / 展開中継リンク / スペリオル・ドーラ（耐性付与前）",
+          priority: "high",
+        },
+        impulse: {
+          target:
+            "緊急ダイヤ（リクルートを直接無効） / ブルートラベラーの蘇生効果",
+          priority: "high",
+        },
+        ogre: {
+          target: "転回操車（発動時に破壊してサーチ・展開を不発にする）",
+          priority: "high",
+        },
+        belle: {
+          target:
+            "爆走軌道フライング・ペガサスの蘇生 / ブルートラベラーの墓地蘇生 / バレット・ライナーの回収",
+          priority: "medium",
+        },
+        nibiru: {
+          target: "妨害持ちや完全耐性ドーラ成立前の5体目（展開型に有効）",
+          priority: "high",
+        },
+        droll: {
+          target:
+            "特別ダイヤや転回操車の最初のサーチ後（後続の機械族サーチ連鎖を封鎖）",
+          priority: "high",
+        },
+      },
+      [
+        {
+          id: "dd-crow",
+          label: "D.D.クロウ",
+          target:
+            "墓地のブルートラベラーやペガサスの蘇生対象を除外してランク10展開を止める",
+          priority: "medium",
+        },
+      ],
+    ),
+    updatedAt: TEMPLATE_TIMESTAMP,
+  },
+
+  // --- Tier 5（前半） ---
+  {
+    id: "tpl-invoked",
+    themeName: "召喚獣",
+    aliases: ["アレイスター", "召喚魔術", "メルカバー"],
+    signatureCards: [
+      "召喚師アレイスター",
+      "召喚魔術",
+      "暴走魔法陣",
+      "召喚獣メルカバー",
+      "召喚獣アウゴエイデス",
+      "追憶のアレイスター",
+      "法の神霊アイワス",
+    ],
+    tier: "tier5",
+    deckType: "ミッド型",
+    summonMethods: ["融合"],
+    summary:
+      "アレイスター1枚から召喚魔術へ繋ぎメルカバー等の融合体で制圧する安定型テーマ。アレイスターのサーチ阻止か、召喚魔術の墓地融合対象を除外すると動きが止まる。",
+    handTraps: createStandardHandTrapMemos({
+      urara: {
+        target: "召喚師アレイスター（サーチ効果） / 暴走魔法陣",
+        priority: "high",
+      },
+      "maxx-c": {
+        target: "召喚魔術発動時（1〜2ドローで止まりやすいため優先度低め）",
+        priority: "low",
+      },
+      fuwalos: {
+        target: "融合召喚・リンク召喚連打時（ドロー数は控えめ）",
+        priority: "low",
+      },
+      "imperm-veiler": {
+        target: "召喚師アレイスター（召喚時効果） / 召喚獣メルカバー",
+        priority: "high",
+      },
+      impulse: {
+        target: "召喚魔術（融合召喚を直接無効化）",
+        priority: "high",
+      },
+      ogre: {
+        target: "暴走魔法陣（発動時のサーチを破壊で不発にする）",
+        priority: "high",
+      },
+      belle: {
+        target: "召喚魔術（墓地除外を含む融合） / 墓地の召喚魔術の回収効果",
+        priority: "high",
+      },
+      nibiru: {
+        target: "召喚回数が少なく発動機会はほぼない",
+        priority: "low",
+      },
+      droll: {
+        target: "暴走魔法陣のサーチ後（続くアレイスターのサーチを封鎖）",
+        priority: "high",
+      },
+    }),
+    updatedAt: TEMPLATE_TIMESTAMP,
+  },
+  {
+    id: "tpl-phantom-knights",
+    themeName: "幻影騎士団",
+    aliases: ["ファントムナイツ", "ティアースケイル", "バルディッシュ"],
+    signatureCards: [
+      "幻影騎士団ティアースケイル",
+      "幻影騎士団サイレントブーツ",
+      "幻影騎士団ダスティローブ",
+      "幻影騎士団ラギッドグローブ",
+      "幻影騎士団ラスティ・バルディッシュ",
+      "幻影霧剣",
+      "RUM－ファントム・フォース",
+    ],
+    tier: "tier5",
+    deckType: "展開型",
+    summonMethods: ["エクシーズ", "リンク"],
+    summary:
+      "レベル3闇属性と墓地除外効果を駆使してバルディッシュから制圧盤面を作る展開テーマ。バルディッシュへの無効妨害や、墓地除外を封じるロンギヌス・ビーステッドが刺さる。",
+    handTraps: createStandardHandTrapMemos(
+      {
+        urara: {
+          target:
+            "幻影騎士団ティアースケイル / ラスティ・バルディッシュ / サイレントブーツ",
+          priority: "high",
+        },
+        "maxx-c": {
+          target: "レベル3展開・ケルビーニやブレイクソード召喚前",
+          priority: "high",
+        },
+        fuwalos: {
+          target: "EXからのリンク・エクシーズ展開開始前",
+          priority: "high",
+        },
+        "imperm-veiler": {
+          target:
+            "幻影騎士団ラスティ・バルディッシュ（最優先） / ティアースケイル",
+          priority: "high",
+        },
+        impulse: {
+          target: "ブレイクソードの蘇生効果 / RUMによるランクアップ",
+          priority: "high",
+        },
+        ogre: {
+          target: "ラスティ・バルディッシュ / ケルビーニの起動効果",
+          priority: "medium",
+        },
+        belle: {
+          target: "幻影霧剣の墓地蘇生 / ティアースケイルの自己蘇生",
+          priority: "medium",
+        },
+        nibiru: {
+          target: "アポロウーサや無効妨害成立前の5体目",
+          priority: "high",
+        },
+        droll: {
+          target: "ダスティローブやブーツのサーチ後",
+          priority: "medium",
+        },
+      },
+      [
+        {
+          id: "lancea",
+          label: "アーティファクト－ロンギヌス",
+          target: "墓地からの幻影騎士団・幻影罠の除外効果をまとめて封鎖",
           priority: "high",
         },
       ],
@@ -150,7 +489,7 @@ export const MID_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
       "巳剣降臨",
       "巳剣之神鏡",
     ],
-    tier: "tier4",
+    tier: "tier5",
     deckType: "ミッド型",
     summonMethods: ["儀式", "エクシーズ"],
     summary:
@@ -212,76 +551,6 @@ export const MID_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
     updatedAt: TEMPLATE_TIMESTAMP,
   },
   {
-    id: "tpl-phantom-knights",
-    themeName: "幻影騎士団",
-    aliases: ["ファントムナイツ", "ティアースケイル", "バルディッシュ"],
-    signatureCards: [
-      "幻影騎士団ティアースケイル",
-      "幻影騎士団サイレントブーツ",
-      "幻影騎士団ダスティローブ",
-      "幻影騎士団ラギッドグローブ",
-      "幻影騎士団ラスティ・バルディッシュ",
-      "幻影霧剣",
-      "RUM－ファントム・フォース",
-    ],
-    tier: "tier4",
-    deckType: "展開型",
-    summonMethods: ["エクシーズ", "リンク"],
-    summary:
-      "レベル3闇属性と墓地除外効果を駆使してバルディッシュから制圧盤面を作る展開テーマ。バルディッシュへの無効妨害や、墓地除外を封じるロンギヌス・ビーステッドが刺さる。",
-    handTraps: createStandardHandTrapMemos(
-      {
-        urara: {
-          target:
-            "幻影騎士団ティアースケイル / ラスティ・バルディッシュ / サイレントブーツ",
-          priority: "high",
-        },
-        "maxx-c": {
-          target: "レベル3展開・ケルビーニやブレイクソード召喚前",
-          priority: "high",
-        },
-        fuwalos: {
-          target: "EXからのリンク・エクシーズ展開開始前",
-          priority: "high",
-        },
-        "imperm-veiler": {
-          target:
-            "幻影騎士団ラスティ・バルディッシュ（最優先） / ティアースケイル",
-          priority: "high",
-        },
-        impulse: {
-          target: "ブレイクソードの蘇生効果 / RUMによるランクアップ",
-          priority: "high",
-        },
-        ogre: {
-          target: "ラスティ・バルディッシュ / ケルビーニの起動効果",
-          priority: "medium",
-        },
-        belle: {
-          target: "幻影霧剣の墓地蘇生 / ティアースケイルの自己蘇生",
-          priority: "medium",
-        },
-        nibiru: {
-          target: "アポロウーサや無効妨害成立前の5体目",
-          priority: "high",
-        },
-        droll: {
-          target: "ダスティローブやブーツのサーチ後",
-          priority: "medium",
-        },
-      },
-      [
-        {
-          id: "lancea",
-          label: "アーティファクト－ロンギヌス",
-          target: "墓地からの幻影騎士団・幻影罠の除外効果をまとめて封鎖",
-          priority: "high",
-        },
-      ],
-    ),
-    updatedAt: TEMPLATE_TIMESTAMP,
-  },
-  {
     id: "tpl-vsk9",
     themeName: "VSK9",
     aliases: [
@@ -304,7 +573,7 @@ export const MID_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
       "K９－６６a号 ヨクル",
       "Ｓｔａｋｅ Ｙｏｕｒ Ｓｏｕｌ！",
     ],
-    tier: "tier4",
+    tier: "tier5",
     deckType: "ミッド型",
     summonMethods: ["エクシーズ", "リンク"],
     summary:
@@ -367,163 +636,64 @@ export const MID_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
     updatedAt: TEMPLATE_TIMESTAMP,
   },
   {
-    id: "tpl-maliss",
-    themeName: "M∀LICE",
-    aliases: ["マリス", "ホワイトラビット", "ドーマウス", "マーチヘア"],
+    id: "tpl-killer-tune",
+    themeName: "キラーチューン",
+    aliases: ["キラチュ", "トラックメイカー", "ジュークジョイント"],
     signatureCards: [
-      "M∀LICE＜P＞White Rabbit",
-      "M∀LICE＜P＞Dormouse",
-      "M∀LICE＜P＞Cheshire Cat",
-      "M∀LICE＜P＞March Hare",
-      "M∀LICE IN UNDERGROUND",
-      "M∀LICE＜C＞MTP－０７",
-      "M∀LICE＜Q＞HEARTS OF CRYPTER",
+      "キラーチューン・ミクス",
+      "キラーチューン・レコ",
+      "キラーチューン・キュー",
+      "キラーチューン・クリップ",
+      "キラーチューン・ロタリー",
+      "キラーチューン・シンクロ",
+      "ジュークジョイント“Killer Tune”",
     ],
-    tier: "tier4",
-    deckType: "展開型",
-    summonMethods: ["リンク"],
-    summary:
-      "自身の除外と帰還を繰り返して大量リンク展開するサイバーステーマ。除外を封じるロンギヌスが最大の天敵で、増殖するG・フワロス・ニビルなどの展開メタも強く刺さる。",
-    handTraps: createStandardHandTrapMemos(
-      {
-        urara: {
-          target:
-            "M∀LICE IN UNDERGROUND / サイバネット・マイニング / ドロー効果",
-          priority: "high",
-        },
-        "maxx-c": {
-          target:
-            "除外からの帰還効果チェーン（展開回数が非常に多く致命傷になる）",
-          priority: "high",
-        },
-        fuwalos: {
-          target: "リンク展開開始前（EXからの連打で大量ドローが狙える）",
-          priority: "high",
-        },
-        "imperm-veiler": {
-          target: "M∀LICE＜P＞Dormouse / White Rabbit / リンク3マリス",
-          priority: "high",
-        },
-        impulse: {
-          target: "除外からの帰還効果 / 展開系リンクの蘇生効果",
-          priority: "high",
-        },
-        ogre: {
-          target: "M∀LICE IN UNDERGROUND / 展開途中のリンクモンスター",
-          priority: "medium",
-        },
-        belle: {
-          target: "墓地除外を伴うマリス罠・マーチヘアの起動効果",
-          priority: "medium",
-        },
-        nibiru: {
-          target: "リンク値が伸びたタイミング（無効妨害成立前に一掃）",
-          priority: "high",
-        },
-        droll: {
-          target:
-            "マイニングやチェシャキャット後の追加サーチ抑制（ただし除外展開自体は止まりにくい）",
-          priority: "low",
-        },
-      },
-      [
-        {
-          id: "lancea",
-          label: "アーティファクト－ロンギヌス",
-          target:
-            "スタンバイ〜初動で発動し、除外ギミック全体を1ターン完全停止（最優先メタ）",
-          priority: "high",
-        },
-      ],
-    ),
-    updatedAt: TEMPLATE_TIMESTAMP,
-  },
-
-  {
-    id: "tpl-synchron",
-    themeName: "シンクロン",
-    aliases: [
-      "しんくろん",
-      "ジャンクスピーダー",
-      "ジャンド",
-      "スターダスト",
-      "シンクロフェローズ",
-    ],
-    signatureCards: [
-      "ジャンク・スピーダー",
-      "スタージャンク・シンクロン",
-      "スターダスト・シンクロン",
-      "ジャンク・シンクロン",
-      "ジェット・シンクロン",
-      "アサルト・シンクロン",
-      "フルスピード・ウォリアー",
-      "シンクロ・フェローズ",
-      "ジャンク・シグナル",
-    ],
-    tier: "tier4",
+    tier: "tier5",
     deckType: "展開型",
     summonMethods: ["シンクロ"],
     summary:
-      "「ジャンク・スピーダー」の大量リクルートから連続シンクロで制圧盤面を作る展開テーマ。スピーダーへの泡影・うらら・霊王の波動が最大の急所（虹光の宣告者やチェーン隠しでのケアには注意）。増殖するG・フワロスも致命傷。",
-    handTraps: createStandardHandTrapMemos(
-      {
-        urara: {
-          target:
-            "ジャンク・スピーダー（最優先・チェーン隠し時はシンクロ・フェローズやジャンク・マイスター）",
-          priority: "high",
-        },
-        "maxx-c": {
-          target:
-            "チューナー展開・ジャンク・スピーダーS召喚前（展開回数が非常に多く致命傷）",
-          priority: "high",
-        },
-        fuwalos: {
-          target:
-            "ジャンク・スピーダー着地前（デッキ・EX双方から大量ドローが狙える）",
-          priority: "high",
-        },
-        "imperm-veiler": {
-          target:
-            "ジャンク・スピーダー（最優先・虹光の宣告者が立つ前に撃つ） / ジャンク・コンバーター",
-          priority: "high",
-        },
-        impulse: {
-          target: "ジャンク・スピーダーのリクルート効果（最優先）",
-          priority: "high",
-        },
-        ogre: {
-          target: "場に残る展開サポート・起動効果持ちシンクロ体",
-          priority: "low",
-        },
-        belle: {
-          target:
-            "ジャンク・シンクロン / ジェット・シンクロン / スターダスト・シンクロンの蘇生",
-          priority: "medium",
-        },
-        nibiru: {
-          target:
-            "ジャンク・スピーダー解決直後（バロネスやクリスタルウィング等の万能無効成立前に一掃）",
-          priority: "high",
-        },
-        droll: {
-          target:
-            "シンクロ・フェローズや増援・調律のサーチ後（初動パーツ集めを阻害）",
-          priority: "medium",
-        },
+      "チューナー同士で手札シンクロ・相手ターンシンクロを行うテーマ。初動下級（ミクス・レコ・キュー）のサーチやトラックメイカーへの着地妨害で展開を寸断したい。",
+    handTraps: createStandardHandTrapMemos({
+      urara: {
+        target:
+          "キラーチューン・ミクス / レコ / キュー / キラーチューン・シンクロ",
+        priority: "high",
       },
-      [
-        {
-          id: "purulia",
-          label: "マルチャミー・プルリア",
-          target: "手札からの特殊召喚を多用する展開ルートでドローを狙える",
-          priority: "medium",
-        },
-      ],
-    ),
-    updatedAt: "2026-12-05T00:00:00.000Z",
+      "maxx-c": {
+        target: "初動展開・手札シンクロ開始時（相手ターンSでもドロー可能）",
+        priority: "high",
+      },
+      fuwalos: {
+        target: "EXからの連続シンクロ展開前（非常に有効）",
+        priority: "high",
+      },
+      "imperm-veiler": {
+        target: "キラーチューン・ミクス / レコ / トラックメイカー",
+        priority: "high",
+      },
+      impulse: {
+        target: "キューのリクルート / 相手ターンシンクロ効果",
+        priority: "high",
+      },
+      ogre: {
+        target: "ジュークジョイント / 場で起動するシンクロモンスター",
+        priority: "medium",
+      },
+      belle: {
+        target: "墓地からの回収・蘇生効果",
+        priority: "medium",
+      },
+      nibiru: {
+        target: "シンクロ連打の5体目（相手ターンS妨害が整う前に流す）",
+        priority: "high",
+      },
+      droll: {
+        target: "ミクスやレコの最初のサーチ後（手札シンクロ素材確保を阻害）",
+        priority: "high",
+      },
+    }),
+    updatedAt: TEMPLATE_TIMESTAMP,
   },
-
-  // --- Tier 5（前半） ---
   {
     id: "tpl-ryzeal",
     themeName: "ライゼオル",
