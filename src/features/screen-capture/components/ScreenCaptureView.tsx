@@ -28,19 +28,21 @@ import {
   DEFAULT_16_9_ROIS,
   type RoiRect,
   type RoiRegionKey,
-  type ThemeDictionaryItem,
 } from "../domain/types";
-import { useCaptureSettings } from "../hooks/useCaptureSettings";
-import { useScreenCapture } from "../hooks/useScreenCapture";
+import type { CaptureSettingsStore } from "../hooks/useCaptureSettings";
+import type { ScreenCaptureController } from "../hooks/useScreenCapture";
 import { ROI_REGION_META, RoiOverlayPreview } from "./RoiOverlayPreview";
 
 interface ScreenCaptureViewProps {
-  dictionary: readonly ThemeDictionaryItem[];
-  onOpponentDetected?: (themeId: string, themeName: string) => void;
+  capture: ScreenCaptureController;
+  settingsStore: CaptureSettingsStore;
 }
 
 const REGION_LABEL_MAP: Record<RoiRegionKey, string> = {
   cardName: "カード名",
+  opponentField: "相手フィールド",
+  opponentHand: "相手手札",
+  turnIndicator: "ターン表示",
   coin: "コイン",
   turnOrder: "先攻/後攻",
   result: "勝敗",
@@ -58,15 +60,15 @@ function formatTime(iso: string): string {
 }
 
 export function ScreenCaptureView({
-  dictionary,
-  onOpponentDetected,
+  capture,
+  settingsStore,
 }: ScreenCaptureViewProps) {
   const {
     settings,
     error: settingsError,
     saveSettings,
     resetSettings,
-  } = useCaptureSettings();
+  } = settingsStore;
   const [draft, setDraft] = useState<CaptureSettings>(settings);
   const [excludedText, setExcludedText] = useState(() =>
     settings.excludedCards.join("\n"),
@@ -91,13 +93,17 @@ export function ScreenCaptureView({
   }, [testImageUrl]);
 
   const {
-    videoRef,
+    stream,
     isSupported,
     captureState,
+    isStreamMuted,
+    disconnectNotice,
     readerStatus,
     readerProgress,
     error: captureError,
     logs,
+    turnOwner,
+    hasOpponentActivity,
     inferenceState,
     startCapture,
     stopCapture,
@@ -105,15 +111,7 @@ export function ScreenCaptureView({
     analyzeTestImage,
     resetInference,
     clearLogs,
-  } = useScreenCapture({
-    settings: draft,
-    dictionary,
-    callbacks: {
-      onOpponentInferred: (themeId, themeName) => {
-        onOpponentDetected?.(themeId, themeName);
-      },
-    },
-  });
+  } = capture;
 
   const handleRoiChange = (region: RoiRegionKey, next: RoiRect) => {
     setDraft((prev) => ({
@@ -136,6 +134,9 @@ export function ScreenCaptureView({
         turnOrder: { ...DEFAULT_16_9_ROIS.turnOrder },
         cardName: { ...DEFAULT_16_9_ROIS.cardName },
         result: { ...DEFAULT_16_9_ROIS.result },
+        opponentHand: { ...DEFAULT_16_9_ROIS.opponentHand },
+        opponentField: { ...DEFAULT_16_9_ROIS.opponentField },
+        turnIndicator: { ...DEFAULT_16_9_ROIS.turnIndicator },
       },
     }));
     showToast("読み取り範囲を 16:9 標準に戻しました（保存で確定します）。");
@@ -208,7 +209,7 @@ export function ScreenCaptureView({
             画面読み取り設定・テスト
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            ブラウザの画面共有でマスターデュエルの映像を読み取り、コイン・先攻後攻・相手デッキ・勝敗を自動で検知します。
+            ブラウザの画面共有でマスターデュエルの映像を読み取り、コイン・先攻後攻・相手デッキ・勝敗を自動で検知します（他タブへ移動しても共有は維持されます）。
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -227,6 +228,25 @@ export function ScreenCaptureView({
                 ? "一時停止中"
                 : "停止中"}
           </Badge>
+          {captureState === "capturing" && (
+            <>
+              <Badge
+                variant={turnOwner === "opponent" ? "default" : "secondary"}
+              >
+                {turnOwner === "opponent"
+                  ? "相手ターン検知"
+                  : turnOwner === "self"
+                    ? "自分ターン検知"
+                    : "ターン待機中"}
+              </Badge>
+              {hasOpponentActivity && (
+                <Badge variant="default">相手盤面・手札に反応あり</Badge>
+              )}
+              {isStreamMuted && (
+                <Badge variant="secondary">映像待機中（最小化など）</Badge>
+              )}
+            </>
+          )}
           {readerStatus === "loading" && (
             <Badge variant="secondary" className="tabular-nums">
               文字読み取り準備中 {readerProgress}%
@@ -237,6 +257,24 @@ export function ScreenCaptureView({
           )}
         </div>
       </div>
+
+      {disconnectNotice && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-foreground"
+        >
+          <span>{disconnectNotice}</span>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void startCapture()}
+            disabled={!isSupported}
+          >
+            <MonitorPlay className="h-3.5 w-3.5" />
+            画面共有を再開
+          </Button>
+        </div>
+      )}
 
       {(settingsError || captureError) && (
         <div
@@ -265,7 +303,8 @@ export function ScreenCaptureView({
               </CardTitle>
               <CardDescription>
                 マスターデュエルはボーダーレスウィンドウ表示を推奨します（日本語
-                UI・16:9 基準）。
+                UI・16:9
+                基準）。範囲を変更したら下の「設定を保存」で反映されます。
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -338,7 +377,7 @@ export function ScreenCaptureView({
         </CardHeader>
         <CardContent>
           <RoiOverlayPreview
-            videoRef={videoRef}
+            stream={stream}
             isCapturing={captureState !== "idle"}
             testImageUrl={testImageUrl}
             testImageRef={testImageRef}
@@ -430,6 +469,28 @@ export function ScreenCaptureView({
                 </p>
               </div>
             </div>
+
+            <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border bg-background/40 px-3 py-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={draft.requireOpponentActivity}
+                onChange={(e) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    requireOpponentActivity: e.target.checked,
+                  }))
+                }
+                className="mt-0.5 h-4 w-4 accent-primary"
+              />
+              <div>
+                <span>
+                  相手フィールド・相手手札の動きや相手ターンに連動して判定する（推奨）
+                </span>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  自分ターン中に自分のカードを選択しただけの誤判定を防ぎます。
+                </p>
+              </div>
+            </label>
 
             <label className="flex cursor-pointer items-center gap-2 rounded-md border border-border bg-background/40 px-3 py-2.5 text-sm">
               <input

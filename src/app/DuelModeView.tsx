@@ -29,16 +29,17 @@ import {
   useCheatSheetDictionary,
 } from "@/features/cheat-sheet";
 import {
+  type CaptureSettings,
   type CoinFlipValue,
   createInitialLiveSession,
   type DuelResultValue,
   type LiveDuelSession,
   type LiveSessionEvent,
+  normalizeRecognitionText,
   reduceLiveDuelSession,
-  type ThemeDictionaryItem,
+  type ScreenCaptureCallbacks,
+  type ScreenCaptureController,
   type TurnOrderValue,
-  useCaptureSettings,
-  useScreenCapture,
 } from "@/features/screen-capture";
 import {
   DEFAULT_SEASON_LABEL,
@@ -49,6 +50,10 @@ import {
 import { useTransientMessage } from "@/shared/lib/useTransientMessage";
 
 interface DuelModeViewProps {
+  capture: ScreenCaptureController;
+  captureSettings: CaptureSettings;
+  onRegisterCallbacks: (callbacks: ScreenCaptureCallbacks) => void;
+  onExtraExcludedCardsChange: (cards: readonly string[]) => void;
   onEditingStateChange?: (isEditing: boolean) => void;
 }
 
@@ -64,7 +69,13 @@ interface ConfirmRecordDraft {
 
 const AUTO_RESULT_COOLDOWN_MS = 15_000;
 
-export function DuelModeView({ onEditingStateChange }: DuelModeViewProps) {
+export function DuelModeView({
+  capture,
+  captureSettings,
+  onRegisterCallbacks,
+  onExtraExcludedCardsChange,
+  onEditingStateChange,
+}: DuelModeViewProps) {
   const { entries: cheatSheetEntries } = useCheatSheetDictionary();
   const {
     decks,
@@ -73,8 +84,8 @@ export function DuelModeView({ onEditingStateChange }: DuelModeViewProps) {
     addDeck,
     error: trackerError,
   } = useTrackerStore();
-  const { settings } = useCaptureSettings();
   const { message: toast, show: showToast } = useTransientMessage();
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const activeDecks = useMemo(
     () => decks.filter((deck) => !deck.archived),
@@ -117,23 +128,12 @@ export function DuelModeView({ onEditingStateChange }: DuelModeViewProps) {
     }
   }, [activeDecks, records, selectedDeckId]);
 
-  const dictionary: ThemeDictionaryItem[] = useMemo(
-    () =>
-      cheatSheetEntries.map((entry) => ({
-        id: entry.id,
-        themeName: entry.themeName,
-        aliases: entry.aliases,
-        signatureCards: entry.signatureCards,
-      })),
-    [cheatSheetEntries],
-  );
-
   const opponentSuggestions = useMemo(
     () => cheatSheetEntries.map((entry) => entry.themeName),
     [cheatSheetEntries],
   );
 
-  // 自分の使用デッキ名が誘発カンペ辞書に存在する場合は、その固有カードも自動除外リストに追加する
+  // 自分の使用デッキ名に含まれるテーマ（混合構築含む）の固有カードを自動除外リストに追加する
   const selectedDeck = useMemo(
     () => decks.find((d) => d.id === selectedDeckId) ?? null,
     [decks, selectedDeckId],
@@ -143,13 +143,32 @@ export function DuelModeView({ onEditingStateChange }: DuelModeViewProps) {
     if (!selectedDeck) {
       return [];
     }
-    const matchedOwnTheme = cheatSheetEntries.find(
-      (entry) =>
-        entry.themeName === selectedDeck.name ||
-        entry.aliases.includes(selectedDeck.name),
-    );
-    return matchedOwnTheme ? matchedOwnTheme.signatureCards : [];
+    const normalizedDeckName = normalizeRecognitionText(selectedDeck.name);
+    if (normalizedDeckName.length < 2) {
+      return [];
+    }
+    const excluded = new Set<string>();
+    for (const entry of cheatSheetEntries) {
+      const candidates = [entry.themeName, ...entry.aliases]
+        .map((name) => normalizeRecognitionText(name))
+        .filter((name) => name.length >= 2);
+      const isMatch = candidates.some(
+        (candidate) =>
+          normalizedDeckName === candidate ||
+          normalizedDeckName.includes(candidate),
+      );
+      if (isMatch) {
+        for (const card of entry.signatureCards) {
+          excluded.add(card);
+        }
+      }
+    }
+    return Array.from(excluded);
   }, [cheatSheetEntries, selectedDeck]);
+
+  useEffect(() => {
+    onExtraExcludedCardsChange(extraExcludedCards);
+  }, [extraExcludedCards, onExtraExcludedCardsChange]);
 
   const commitDuelResult = useCallback(
     async (
@@ -214,22 +233,25 @@ export function DuelModeView({ onEditingStateChange }: DuelModeViewProps) {
   );
 
   const {
-    videoRef,
+    stream,
     isSupported,
     captureState,
+    isStreamMuted,
+    disconnectNotice,
     readerStatus,
     readerProgress,
     error: captureError,
     logs,
+    turnOwner,
+    hasOpponentActivity,
     startCapture,
     stopCapture,
     togglePause,
     resetInference,
-  } = useScreenCapture({
-    settings,
-    dictionary,
-    extraExcludedCards,
-    callbacks: {
+  } = capture;
+
+  useEffect(() => {
+    onRegisterCallbacks({
       onCoinDetected: (coinFlip, at) => {
         dispatchSessionEvent({ type: "coin_detected", coinFlip, at });
       },
@@ -243,7 +265,7 @@ export function DuelModeView({ onEditingStateChange }: DuelModeViewProps) {
           themeName,
           at,
         });
-        if (settings.autoSwitchCheatSheet) {
+        if (captureSettings.autoSwitchCheatSheet) {
           setLinkedThemeId(themeId);
         }
       },
@@ -259,8 +281,30 @@ export function DuelModeView({ onEditingStateChange }: DuelModeViewProps) {
         lastAutoPromptAtRef.current = now;
         openConfirmDialog(result, "auto", at);
       },
-    },
-  });
+    });
+    return () => {
+      onRegisterCallbacks({});
+    };
+  }, [
+    captureSettings.autoSwitchCheatSheet,
+    dispatchSessionEvent,
+    onRegisterCallbacks,
+    openConfirmDialog,
+  ]);
+
+  useEffect(() => {
+    const video = previewVideoRef.current;
+    if (!video) {
+      return;
+    }
+    video.srcObject = showPreview ? stream : null;
+    if (showPreview && stream) {
+      void video.play().catch(() => {});
+    }
+    return () => {
+      video.srcObject = null;
+    };
+  }, [showPreview, stream]);
 
   const handleConfirmRegister = async () => {
     if (!confirmDraft) {
@@ -391,6 +435,23 @@ export function DuelModeView({ onEditingStateChange }: DuelModeViewProps) {
                 ? "一時停止中"
                 : "画面共有オフ"}
           </Badge>
+          {captureState === "capturing" && (
+            <>
+              <Badge
+                variant={turnOwner === "opponent" ? "default" : "secondary"}
+              >
+                {turnOwner === "opponent"
+                  ? "相手ターン"
+                  : turnOwner === "self"
+                    ? "自分ターン"
+                    : "ターン待機中"}
+              </Badge>
+              {hasOpponentActivity && (
+                <Badge variant="default">相手盤面反応</Badge>
+              )}
+              {isStreamMuted && <Badge variant="secondary">映像待機中</Badge>}
+            </>
+          )}
           {readerStatus === "loading" && (
             <Badge variant="secondary" className="tabular-nums">
               準備中 {readerProgress}%
@@ -458,6 +519,24 @@ export function DuelModeView({ onEditingStateChange }: DuelModeViewProps) {
           )}
         </div>
       </div>
+
+      {disconnectNotice && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-sm text-foreground"
+        >
+          <span>{disconnectNotice}</span>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => void startCapture()}
+            disabled={!isSupported}
+          >
+            <MonitorPlay className="h-3.5 w-3.5" />
+            画面共有を再開
+          </Button>
+        </div>
+      )}
 
       {(captureError || trackerError) && (
         <div
@@ -724,22 +803,17 @@ export function DuelModeView({ onEditingStateChange }: DuelModeViewProps) {
       <div className="grid gap-6 xl:grid-cols-[minmax(360px,430px)_minmax(0,1fr)]">
         {/* 左ペイン：進行中の試合 & 戦績クイック記録 */}
         <div className="space-y-4">
-          {/* video 要素はプレビュー非表示時でもフレーム取得のためにマウント維持する */}
-          <div
-            className={
-              showPreview && captureState !== "idle"
-                ? "overflow-hidden rounded-lg border border-border bg-slate-950"
-                : "sr-only"
-            }
-          >
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className="aspect-video w-full object-contain"
-            />
-          </div>
+          {showPreview && captureState !== "idle" && (
+            <div className="overflow-hidden rounded-lg border border-border bg-slate-950">
+              <video
+                ref={previewVideoRef}
+                autoPlay
+                playsInline
+                muted
+                className="aspect-video w-full object-contain"
+              />
+            </div>
+          )}
 
           <Card>
             <CardHeader className="pb-3">

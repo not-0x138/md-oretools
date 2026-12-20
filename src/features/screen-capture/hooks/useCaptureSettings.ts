@@ -82,3 +82,5 @@ export function useCaptureSettings() {
     resetSettings,
   };
 }
+
+export type CaptureSettingsStore = ReturnType<typeof useCaptureSettings>;

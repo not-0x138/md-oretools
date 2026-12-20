@@ -1,5 +1,5 @@
 import { RotateCcw } from "lucide-react";
-import type { RefObject } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NumberInput } from "@/components/ui/number-input";
@@ -17,11 +17,35 @@ interface RegionMeta {
 export const ROI_REGION_META: readonly RegionMeta[] = [
   {
     key: "cardName",
-    label: "カード名エリア",
+    label: "カード名",
     description:
       "画面左上のカード詳細タイトルの本体行（ルビ・属性アイコンを除く）",
     borderClass: "border-sky-400 bg-sky-400/15",
     badgeClass: "bg-sky-500 text-slate-950",
+  },
+  {
+    key: "opponentField",
+    label: "相手フィールド",
+    description:
+      "相手のモンスター・魔法罠・フィールド魔法を含む盤面上半分（相手の動き検知用）",
+    borderClass: "border-violet-400 bg-violet-400/15",
+    badgeClass: "bg-violet-500 text-white",
+  },
+  {
+    key: "opponentHand",
+    label: "相手手札",
+    description:
+      "画面最上部中央の相手手札エリア（相手の手札からの発動・動き検知用）",
+    borderClass: "border-fuchsia-400 bg-fuchsia-400/15",
+    badgeClass: "bg-fuchsia-500 text-white",
+  },
+  {
+    key: "turnIndicator",
+    label: "ターン表示",
+    description:
+      "画面右中央のターン表示コイン（青＝自分ターン / 赤＝相手ターンを判別）",
+    borderClass: "border-cyan-400 bg-cyan-400/15",
+    badgeClass: "bg-cyan-500 text-slate-950",
   },
   {
     key: "coin",
@@ -50,7 +74,7 @@ export const ROI_REGION_META: readonly RegionMeta[] = [
 ];
 
 interface RoiOverlayPreviewProps {
-  videoRef: RefObject<HTMLVideoElement | null>;
+  stream: MediaStream | null;
   isCapturing: boolean;
   testImageUrl: string | null;
   testImageRef: RefObject<HTMLImageElement | null>;
@@ -70,7 +94,7 @@ function fromPercent(percent: number): number {
 }
 
 export function RoiOverlayPreview({
-  videoRef,
+  stream,
   isCapturing,
   testImageUrl,
   testImageRef,
@@ -80,6 +104,22 @@ export function RoiOverlayPreview({
   onChangeRoi,
   onResetRois,
 }: RoiOverlayPreviewProps) {
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const video = previewVideoRef.current;
+    if (!video) {
+      return;
+    }
+    video.srcObject = stream;
+    if (stream) {
+      void video.play().catch(() => {});
+    }
+    return () => {
+      video.srcObject = null;
+    };
+  }, [stream]);
+
   const selectedMeta =
     ROI_REGION_META.find((m) => m.key === activeRegion) ?? ROI_REGION_META[0];
   const currentRect = rois[activeRegion];
@@ -96,7 +136,7 @@ export function RoiOverlayPreview({
     <div className="space-y-4">
       <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-border bg-slate-950">
         <video
-          ref={videoRef}
+          ref={previewVideoRef}
           autoPlay
           playsInline
           muted
@@ -128,7 +168,7 @@ export function RoiOverlayPreview({
           </div>
         )}
 
-        {/* 4つの読み取り範囲オーバーレイ */}
+        {/* 読み取り範囲オーバーレイ */}
         <div className="pointer-events-none absolute inset-0">
           {ROI_REGION_META.map((meta) => {
             const rect = rois[meta.key];
@@ -143,7 +183,9 @@ export function RoiOverlayPreview({
                   height: `${rect.height * 100}%`,
                 }}
                 className={`absolute rounded border-2 transition-opacity ${meta.borderClass} ${
-                  isSelected ? "opacity-100 ring-2 ring-white/80" : "opacity-65"
+                  isSelected
+                    ? "z-10 opacity-100 ring-2 ring-white/80"
+                    : "opacity-55"
                 }`}
               >
                 <span

@@ -14,6 +14,13 @@ export {
   matchCardNameToThemes,
   normalizeRecognitionText,
 } from "./domain/inference";
+export {
+  classifyTurnOwnerFromRgb,
+  computeNormalizedRegionDiff,
+  evaluateOpponentCardGate,
+  type OpponentCardGateParams,
+  type OpponentCardGateResult,
+} from "./domain/opponentContext";
 export { clampRoiRect, type PixelRect, resolvePixelRect } from "./domain/roi";
 export {
   type CaptureRoiConfig,
@@ -37,13 +44,18 @@ export {
   type ThemeDictionaryItem,
   type ThemeScoreRecord,
   type TurnOrderValue,
+  type TurnOwner,
 } from "./domain/types";
-export { useCaptureSettings } from "./hooks/useCaptureSettings";
+export {
+  type CaptureSettingsStore,
+  useCaptureSettings,
+} from "./hooks/useCaptureSettings";
 export {
   type CaptureState,
   type ReaderStatus,
   type RecognitionLogEntry,
   type ScreenCaptureCallbacks,
+  type ScreenCaptureController,
   type UseScreenCaptureOptions,
   useScreenCapture,
 } from "./hooks/useScreenCapture";

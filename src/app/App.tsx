@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheatSheetView,
   cheatSheetEntrySchema,
   DEFAULT_CHEAT_SHEET_TEMPLATES,
 } from "@/features/cheat-sheet";
 import {
+  type ScreenCaptureCallbacks,
   ScreenCaptureView,
   type ThemeDictionaryItem,
+  useCaptureSettings,
+  useScreenCapture,
 } from "@/features/screen-capture";
 import {
   createInitialSimulatorConfig,
@@ -81,6 +84,40 @@ export function App() {
   const [themeDictionary, setThemeDictionary] = useState<ThemeDictionaryItem[]>(
     () => toDefaultDictionary(),
   );
+  const [extraExcludedCards, setExtraExcludedCards] = useState<
+    readonly string[]
+  >([]);
+
+  // デュエル画面が表示中のみイベントを受け取れるよう、App 層でコールバックを橋渡しする
+  const duelCallbacksRef = useRef<ScreenCaptureCallbacks>({});
+  const registerDuelCallbacks = useCallback(
+    (callbacks: ScreenCaptureCallbacks) => {
+      duelCallbacksRef.current = callbacks;
+    },
+    [],
+  );
+
+  // 画面共有ストリームと読み取り設定は App 層で永続保持し、別タブへ移動しても共有が途切れないようにする
+  const captureSettingsStore = useCaptureSettings();
+  const screenCapture = useScreenCapture({
+    settings: captureSettingsStore.settings,
+    dictionary: themeDictionary,
+    extraExcludedCards,
+    callbacks: {
+      onCoinDetected: (coinFlip, at) => {
+        duelCallbacksRef.current.onCoinDetected?.(coinFlip, at);
+      },
+      onTurnOrderDetected: (turnOrder, at) => {
+        duelCallbacksRef.current.onTurnOrderDetected?.(turnOrder, at);
+      },
+      onOpponentInferred: (themeId, themeName, at) => {
+        duelCallbacksRef.current.onOpponentInferred?.(themeId, themeName, at);
+      },
+      onResultDetected: (result, at) => {
+        duelCallbacksRef.current.onResultDetected?.(result, at);
+      },
+    },
+  });
 
   const opponentThemeSuggestions = themeDictionary.map(
     (entry) => entry.themeName,
@@ -141,7 +178,11 @@ export function App() {
 
   // features 間の直接参照を避けるため、誘発カンペのテーマ辞書は app 層で集約して各機能へ渡す
   useEffect(() => {
-    if (activeTool !== "tracker" && activeTool !== "screen-capture") {
+    if (
+      activeTool !== "tracker" &&
+      activeTool !== "screen-capture" &&
+      activeTool !== "duel-mode"
+    ) {
       return;
     }
     void refreshThemeDictionary();
@@ -205,13 +246,18 @@ export function App() {
         return (
           <ScreenCaptureView
             key={`screen-capture-${dataVersion}`}
-            dictionary={themeDictionary}
+            capture={screenCapture}
+            settingsStore={captureSettingsStore}
           />
         );
       case "duel-mode":
         return (
           <DuelModeView
             key={`duel-mode-${dataVersion}`}
+            capture={screenCapture}
+            captureSettings={captureSettingsStore.settings}
+            onRegisterCallbacks={registerDuelCallbacks}
+            onExtraExcludedCardsChange={setExtraExcludedCards}
             onEditingStateChange={setIsCheatSheetEditing}
           />
         );
@@ -220,11 +266,22 @@ export function App() {
 
   return (
     <>
+      {/* 画面共有フレーム取得用の常駐 video。sr-only(1px) だとブラウザ省電力でデコード停止しやすいため最小可視サイズで背面に配置する */}
+      <video
+        ref={screenCapture.videoRef}
+        autoPlay
+        playsInline
+        muted
+        tabIndex={-1}
+        className="pointer-events-none fixed bottom-0 right-0 -z-50 h-4 w-4 opacity-[0.001]"
+      />
+
       <PortalShell
         activeTool={activeTool}
         sidebarCollapsed={sidebarCollapsed}
         dbNotice={dbNotice}
         canInstallApp={installPrompt !== null}
+        captureState={screenCapture.captureState}
         onSelectTool={handleSelectTool}
         onToggleSidebar={() => setSidebarCollapsed((prev) => !prev)}
         onOpenBackup={() => setBackupOpen(true)}

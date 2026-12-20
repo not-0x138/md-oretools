@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import type { CaptureState } from "@/features/screen-capture";
 import type { DatabaseNoticeType } from "@/shared/db/database";
 import { cn } from "@/shared/lib/cn";
 
@@ -67,6 +68,7 @@ interface PortalShellProps {
   sidebarCollapsed: boolean;
   dbNotice: DatabaseNoticeType | null;
   canInstallApp: boolean;
+  captureState?: CaptureState;
   onSelectTool: (toolId: ToolId) => void;
   onToggleSidebar: () => void;
   onOpenBackup: () => void;
@@ -82,6 +84,7 @@ export function PortalShell({
   sidebarCollapsed,
   dbNotice,
   canInstallApp,
+  captureState = "idle",
   onSelectTool,
   onToggleSidebar,
   onOpenBackup,
@@ -155,6 +158,21 @@ export function PortalShell({
                   <span className="flex-1 truncate text-left">
                     {item.label}
                   </span>
+                )}
+                {item.id === "duel-mode" && captureState !== "idle" && (
+                  <span
+                    title={
+                      captureState === "capturing"
+                        ? "画面共有中（読み取り中）"
+                        : "画面共有中（一時停止）"
+                    }
+                    className={cn(
+                      "h-2 w-2 shrink-0 rounded-full",
+                      captureState === "capturing"
+                        ? "bg-emerald-400"
+                        : "bg-amber-400",
+                    )}
+                  />
                 )}
               </button>
             );
