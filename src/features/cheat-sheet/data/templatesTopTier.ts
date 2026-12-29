@@ -1,10 +1,10 @@
 import { createStandardHandTrapMemos } from "../domain/search";
 import type { CheatSheetEntry } from "../domain/types";
 
-const TEMPLATE_TIMESTAMP = "2026-12-20T00:00:00.000Z";
+const TEMPLATE_TIMESTAMP = "2026-12-29T00:00:00.000Z";
 
 /**
- * Tier 1〜Tier 3 の環境上位テーマ（11テーマ）
+ * Tier 1〜Tier 3 の環境上位テーマ（14テーマ）
  */
 export const TOP_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
   // --- Tier 1 ---
@@ -351,6 +351,215 @@ export const TOP_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
     }),
     updatedAt: TEMPLATE_TIMESTAMP,
   },
+  {
+    id: "tpl-maliss",
+    themeName: "M∀LICE",
+    aliases: ["マリス", "ホワイトラビット", "ドーマウス", "マーチヘア"],
+    signatureCards: [
+      "M∀LICE＜P＞White Rabbit",
+      "M∀LICE＜P＞Dormouse",
+      "M∀LICE＜P＞Cheshire Cat",
+      "M∀LICE＜P＞March Hare",
+      "M∀LICE IN UNDERGROUND",
+      "M∀LICE＜C＞MTP－０７",
+      "M∀LICE＜Q＞HEARTS OF CRYPTER",
+    ],
+    tier: "tier2",
+    deckType: "展開型",
+    summonMethods: ["リンク"],
+    summary:
+      "自身の除外と帰還を繰り返して大量リンク展開するサイバーステーマ。除外を封じるロンギヌスが最大の天敵で、増殖するG・フワロス・ニビルなどの展開メタも強く刺さる。",
+    handTraps: createStandardHandTrapMemos(
+      {
+        urara: {
+          target:
+            "M∀LICE IN UNDERGROUND / サイバネット・マイニング / ドロー効果",
+          priority: "high",
+        },
+        "maxx-c": {
+          target:
+            "除外からの帰還効果チェーン（展開回数が非常に多く致命傷になる）",
+          priority: "high",
+        },
+        fuwalos: {
+          target: "リンク展開開始前（EXからの連打で大量ドローが狙える）",
+          priority: "high",
+        },
+        "imperm-veiler": {
+          target: "M∀LICE＜P＞Dormouse / White Rabbit / リンク3マリス",
+          priority: "high",
+        },
+        impulse: {
+          target: "除外からの帰還効果 / 展開系リンクの蘇生効果",
+          priority: "high",
+        },
+        ogre: {
+          target: "M∀LICE IN UNDERGROUND / 展開途中のリンクモンスター",
+          priority: "medium",
+        },
+        belle: {
+          target: "墓地除外を伴うマリス罠・マーチヘアの起動効果",
+          priority: "medium",
+        },
+        nibiru: {
+          target: "リンク値が伸びたタイミング（無効妨害成立前に一掃）",
+          priority: "high",
+        },
+        droll: {
+          target:
+            "マイニングやチェシャキャット後の追加サーチ抑制（ただし除外展開自体は止まりにくい）",
+          priority: "low",
+        },
+      },
+      [
+        {
+          id: "lancea",
+          label: "アーティファクト－ロンギヌス",
+          target:
+            "スタンバイ〜初動で発動し、除外ギミック全体を1ターン完全停止（最優先メタ）",
+          priority: "high",
+        },
+      ],
+    ),
+    updatedAt: TEMPLATE_TIMESTAMP,
+  },
+  {
+    id: "tpl-artmegia",
+    themeName: "アルトメギア",
+    aliases: ["神芸学徒", "神芸学都", "メディウス"],
+    signatureCards: [
+      "神芸学都アルトメギア",
+      "神芸学徒 ファインメルト",
+      "神芸学徒 グラフレア",
+      "神芸学徒 リテラ",
+      "アルトメギアの獄神獣",
+      "アルトメギア・バーニッシュ－改変－",
+      "無垢なる者 メディウス",
+    ],
+    tier: "tier2",
+    deckType: "ミッド型",
+    summonMethods: ["融合", "リンク"],
+    summary:
+      "フィールド魔法「神芸学都アルトメギア」による連続サーチで複数種族を揃えて制圧する融合テーマ。学都への妨害とドロールによるサーチ封鎖が最優先。",
+    handTraps: createStandardHandTrapMemos({
+      urara: {
+        target: "神芸学都アルトメギアのサーチ / バーニッシュ－改変－ / 獄神獣",
+        priority: "high",
+      },
+      "maxx-c": {
+        target: "特殊召喚効果チェーン（複数展開するため通りやすい）",
+        priority: "high",
+      },
+      fuwalos: {
+        target: "融合・リンク展開に入るタイミング",
+        priority: "high",
+      },
+      "imperm-veiler": {
+        target: "無垢なる者 メディウス / ファインメルト / リテラ",
+        priority: "high",
+      },
+      impulse: {
+        target: "融合召喚・リクルートを含む展開効果",
+        priority: "high",
+      },
+      ogre: {
+        target: "神芸学都アルトメギア（サーチ効果発動時に破壊が直撃）",
+        priority: "high",
+      },
+      belle: {
+        target: "墓地からの蘇生・融合素材回収効果",
+        priority: "medium",
+      },
+      nibiru: {
+        target: "制圧融合モンスターの無効効果が並ぶ前に5体目で発動",
+        priority: "high",
+      },
+      droll: {
+        target: "学都などの最初のサーチ後（連続サーチを丸ごと封鎖できる）",
+        priority: "high",
+      },
+    }),
+    updatedAt: TEMPLATE_TIMESTAMP,
+  },
+  {
+    id: "tpl-sky-striker",
+    themeName: "閃刀姫",
+    aliases: ["せんとうき", "レイ", "エンゲージ", "カガリ"],
+    signatureCards: [
+      "閃刀姫－レイ",
+      "閃刀姫－ロゼ",
+      "閃刀起動－エンゲージ",
+      "閃刀起動－リンケージ",
+      "閃刀機－ウィドウアンカー",
+      "閃刀機－ホーネットビット",
+      "閃刀亜式－レムニスゲート",
+      "閃刀姫－カガリ",
+      "閃刀姫－シズク",
+    ],
+    tier: "tier2",
+    deckType: "ミッド型",
+    summonMethods: ["リンク"],
+    summary:
+      "エンゲージのサーチと墓地レイの自己蘇生で戦う魔法軸リンクテーマ。エンゲージを止めることと、墓地のレイを除外して後続を断つことが攻略の鍵。",
+    handTraps: createStandardHandTrapMemos(
+      {
+        urara: {
+          target: "閃刀起動－エンゲージ（最優先） / 閃刀姫－シズク",
+          priority: "high",
+        },
+        "maxx-c": {
+          target:
+            "リンケージやホーネットビット発動時（ドロー枚数は伸びにくい）",
+          priority: "low",
+        },
+        fuwalos: {
+          target: "リンク召喚連打時（ただし1〜2ドローで止まりやすい）",
+          priority: "low",
+        },
+        "imperm-veiler": {
+          target: "閃刀姫－カガリ（エンゲージ回収阻止） / 閃刀姫－シズク",
+          priority: "high",
+        },
+        impulse: {
+          target: "閃刀起動－リンケージ / レイの墓地蘇生効果",
+          priority: "medium",
+        },
+        ogre: {
+          target: "マルチロール / エリアゼロの起動効果",
+          priority: "medium",
+        },
+        belle: {
+          target: "閃刀姫－カガリの墓地回収 / レイの墓地蘇生 / レムニスゲート",
+          priority: "high",
+        },
+        nibiru: {
+          target: "召喚回数が少なく発動機会はほぼない",
+          priority: "low",
+        },
+        droll: {
+          target:
+            "エンゲージや増援の最初のサーチ後（連打・ドローを完全に封鎖）",
+          priority: "high",
+        },
+      },
+      [
+        {
+          id: "bystial",
+          label: "深淵の獣（ビーステッド）",
+          target:
+            "墓地の閃刀姫－レイ（闇属性）をフリーチェーン除外して継戦を断つ",
+          priority: "high",
+        },
+        {
+          id: "dd-crow",
+          label: "D.D.クロウ",
+          target: "墓地の閃刀姫－レイ / カガリ対象のエンゲージを除外",
+          priority: "high",
+        },
+      ],
+    ),
+    updatedAt: TEMPLATE_TIMESTAMP,
+  },
 
   // --- Tier 3 ---
   {
@@ -480,78 +689,6 @@ export const TOP_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
           id: "purge",
           label: "聖王の粉砕",
           target: "道化の一座『下稽古』 / 『開演』のサーチ・ドローを無効",
-          priority: "high",
-        },
-      ],
-    ),
-    updatedAt: TEMPLATE_TIMESTAMP,
-  },
-  {
-    id: "tpl-maliss",
-    themeName: "M∀LICE",
-    aliases: ["マリス", "ホワイトラビット", "ドーマウス", "マーチヘア"],
-    signatureCards: [
-      "M∀LICE＜P＞White Rabbit",
-      "M∀LICE＜P＞Dormouse",
-      "M∀LICE＜P＞Cheshire Cat",
-      "M∀LICE＜P＞March Hare",
-      "M∀LICE IN UNDERGROUND",
-      "M∀LICE＜C＞MTP－０７",
-      "M∀LICE＜Q＞HEARTS OF CRYPTER",
-    ],
-    tier: "tier3",
-    deckType: "展開型",
-    summonMethods: ["リンク"],
-    summary:
-      "自身の除外と帰還を繰り返して大量リンク展開するサイバーステーマ。除外を封じるロンギヌスが最大の天敵で、増殖するG・フワロス・ニビルなどの展開メタも強く刺さる。",
-    handTraps: createStandardHandTrapMemos(
-      {
-        urara: {
-          target:
-            "M∀LICE IN UNDERGROUND / サイバネット・マイニング / ドロー効果",
-          priority: "high",
-        },
-        "maxx-c": {
-          target:
-            "除外からの帰還効果チェーン（展開回数が非常に多く致命傷になる）",
-          priority: "high",
-        },
-        fuwalos: {
-          target: "リンク展開開始前（EXからの連打で大量ドローが狙える）",
-          priority: "high",
-        },
-        "imperm-veiler": {
-          target: "M∀LICE＜P＞Dormouse / White Rabbit / リンク3マリス",
-          priority: "high",
-        },
-        impulse: {
-          target: "除外からの帰還効果 / 展開系リンクの蘇生効果",
-          priority: "high",
-        },
-        ogre: {
-          target: "M∀LICE IN UNDERGROUND / 展開途中のリンクモンスター",
-          priority: "medium",
-        },
-        belle: {
-          target: "墓地除外を伴うマリス罠・マーチヘアの起動効果",
-          priority: "medium",
-        },
-        nibiru: {
-          target: "リンク値が伸びたタイミング（無効妨害成立前に一掃）",
-          priority: "high",
-        },
-        droll: {
-          target:
-            "マイニングやチェシャキャット後の追加サーチ抑制（ただし除外展開自体は止まりにくい）",
-          priority: "low",
-        },
-      },
-      [
-        {
-          id: "lancea",
-          label: "アーティファクト－ロンギヌス",
-          target:
-            "スタンバイ〜初動で発動し、除外ギミック全体を1ターン完全停止（最優先メタ）",
           priority: "high",
         },
       ],
@@ -799,6 +936,66 @@ export const TOP_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
         },
       ],
     ),
+    updatedAt: TEMPLATE_TIMESTAMP,
+  },
+  {
+    id: "tpl-branded",
+    themeName: "烙印",
+    aliases: ["デスピア", "アルバス", "烙印ビーステッド"],
+    signatureCards: [
+      "烙印融合",
+      "烙印の気炎",
+      "デスピアの導化アルベル",
+      "アルバスの落胤",
+      "白き竜の落胤",
+      "氷剣竜ミラジェイド",
+      "赫の聖女カルテシア",
+      "導きの聖女クエム",
+    ],
+    tier: "tier3",
+    deckType: "ミッド型",
+    summonMethods: ["融合"],
+    summary:
+      "「烙印融合」まで灰流うららや霊王の波動を温存するのが最優先。気炎スタートの場合は気炎を止める選択肢もある。墓地融合・蘇生へのわらしやビーステッドも強力。",
+    handTraps: createStandardHandTrapMemos({
+      urara: {
+        target: "烙印融合（最優先・基本温存） / 烙印の気炎",
+        priority: "high",
+      },
+      "maxx-c": {
+        target: "烙印融合チェーン / 赫の聖女カルテシア特殊召喚時",
+        priority: "medium",
+      },
+      fuwalos: {
+        target: "EXからの融合連打前（特に展開が伸びる手札に対して有効）",
+        priority: "medium",
+      },
+      "imperm-veiler": {
+        target: "デスピアの導化アルベル / 神炎竜ルベリオン / 導きの聖女クエム",
+        priority: "high",
+      },
+      impulse: {
+        target: "烙印融合（最優先） / 赫の烙印 / 導きの聖女クエムの蘇生",
+        priority: "high",
+      },
+      ogre: {
+        target: "失烙印 / 赫の聖女カルテシアの起動効果",
+        priority: "low",
+      },
+      belle: {
+        target: "赫の烙印 / 烙印追放 / 導きの聖女クエムの蘇生効果",
+        priority: "high",
+      },
+      nibiru: {
+        target: "5回召喚到達しづらいため優先度低め（展開が伸びた時のみ）",
+        priority: "low",
+      },
+      droll: {
+        target:
+          "烙印開幕やアルベルサーチ後（ただし烙印融合は止まらない点に注意）",
+        priority: "low",
+      },
+    }),
     updatedAt: TEMPLATE_TIMESTAMP,
   },
 ];

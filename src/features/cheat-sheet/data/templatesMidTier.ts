@@ -1,131 +1,13 @@
 import { createStandardHandTrapMemos } from "../domain/search";
 import type { CheatSheetEntry } from "../domain/types";
 
-const TEMPLATE_TIMESTAMP = "2026-12-20T00:00:00.000Z";
+const TEMPLATE_TIMESTAMP = "2026-12-29T00:00:00.000Z";
 
 /**
- * Tier 4 全5テーマ ＋ Tier 5 前半の環境人気テーマ（計17テーマ）
+ * Tier 4 全3テーマ ＋ Tier 5 前半の環境人気テーマ（計15テーマ）
  */
 export const MID_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
   // --- Tier 4 ---
-  {
-    id: "tpl-branded",
-    themeName: "烙印",
-    aliases: ["デスピア", "アルバス", "烙印ビーステッド"],
-    signatureCards: [
-      "烙印融合",
-      "烙印の気炎",
-      "デスピアの導化アルベル",
-      "アルバスの落胤",
-      "白き竜の落胤",
-      "氷剣竜ミラジェイド",
-      "赫の聖女カルテシア",
-      "導きの聖女クエム",
-    ],
-    tier: "tier4",
-    deckType: "ミッド型",
-    summonMethods: ["融合"],
-    summary:
-      "「烙印融合」まで灰流うららや霊王の波動を温存するのが最優先。気炎スタートの場合は気炎を止める選択肢もある。墓地融合・蘇生へのわらしやビーステッドも強力。",
-    handTraps: createStandardHandTrapMemos({
-      urara: {
-        target: "烙印融合（最優先・基本温存） / 烙印の気炎",
-        priority: "high",
-      },
-      "maxx-c": {
-        target: "烙印融合チェーン / 赫の聖女カルテシア特殊召喚時",
-        priority: "medium",
-      },
-      fuwalos: {
-        target: "EXからの融合連打前（特に展開が伸びる手札に対して有効）",
-        priority: "medium",
-      },
-      "imperm-veiler": {
-        target: "デスピアの導化アルベル / 神炎竜ルベリオン / 導きの聖女クエム",
-        priority: "high",
-      },
-      impulse: {
-        target: "烙印融合（最優先） / 赫の烙印 / 導きの聖女クエムの蘇生",
-        priority: "high",
-      },
-      ogre: {
-        target: "失烙印 / 赫の聖女カルテシアの起動効果",
-        priority: "low",
-      },
-      belle: {
-        target: "赫の烙印 / 烙印追放 / 導きの聖女クエムの蘇生効果",
-        priority: "high",
-      },
-      nibiru: {
-        target: "5回召喚到達しづらいため優先度低め（展開が伸びた時のみ）",
-        priority: "low",
-      },
-      droll: {
-        target:
-          "烙印開幕やアルベルサーチ後（ただし烙印融合は止まらない点に注意）",
-        priority: "low",
-      },
-    }),
-    updatedAt: TEMPLATE_TIMESTAMP,
-  },
-  {
-    id: "tpl-artmegia",
-    themeName: "アルトメギア",
-    aliases: ["神芸学徒", "神芸学都", "メディウス"],
-    signatureCards: [
-      "神芸学都アルトメギア",
-      "神芸学徒 ファインメルト",
-      "神芸学徒 グラフレア",
-      "神芸学徒 リテラ",
-      "アルトメギアの獄神獣",
-      "アルトメギア・バーニッシュ－改変－",
-      "無垢なる者 メディウス",
-    ],
-    tier: "tier4",
-    deckType: "ミッド型",
-    summonMethods: ["融合", "リンク"],
-    summary:
-      "フィールド魔法「神芸学都アルトメギア」による連続サーチで複数種族を揃えて制圧する融合テーマ。学都への妨害とドロールによるサーチ封鎖が最優先。",
-    handTraps: createStandardHandTrapMemos({
-      urara: {
-        target: "神芸学都アルトメギアのサーチ / バーニッシュ－改変－ / 獄神獣",
-        priority: "high",
-      },
-      "maxx-c": {
-        target: "特殊召喚効果チェーン（複数展開するため通りやすい）",
-        priority: "high",
-      },
-      fuwalos: {
-        target: "融合・リンク展開に入るタイミング",
-        priority: "high",
-      },
-      "imperm-veiler": {
-        target: "無垢なる者 メディウス / ファインメルト / リテラ",
-        priority: "high",
-      },
-      impulse: {
-        target: "融合召喚・リクルートを含む展開効果",
-        priority: "high",
-      },
-      ogre: {
-        target: "神芸学都アルトメギア（サーチ効果発動時に破壊が直撃）",
-        priority: "high",
-      },
-      belle: {
-        target: "墓地からの蘇生・融合素材回収効果",
-        priority: "medium",
-      },
-      nibiru: {
-        target: "制圧融合モンスターの無効効果が並ぶ前に5体目で発動",
-        priority: "high",
-      },
-      droll: {
-        target: "学都などの最初のサーチ後（連続サーチを丸ごと封鎖できる）",
-        priority: "high",
-      },
-    }),
-    updatedAt: TEMPLATE_TIMESTAMP,
-  },
   {
     id: "tpl-fairy-tail",
     themeName: "妖精伝姫",
@@ -184,84 +66,151 @@ export const MID_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
     updatedAt: TEMPLATE_TIMESTAMP,
   },
   {
-    id: "tpl-sky-striker",
-    themeName: "閃刀姫",
-    aliases: ["せんとうき", "レイ", "エンゲージ", "カガリ"],
+    id: "tpl-invoked",
+    themeName: "召喚獣",
+    aliases: ["アレイスター", "召喚魔術", "メルカバー"],
     signatureCards: [
-      "閃刀姫－レイ",
-      "閃刀姫－ロゼ",
-      "閃刀起動－エンゲージ",
-      "閃刀起動－リンケージ",
-      "閃刀機－ウィドウアンカー",
-      "閃刀機－ホーネットビット",
-      "閃刀亜式－レムニスゲート",
-      "閃刀姫－カガリ",
-      "閃刀姫－シズク",
+      "召喚師アレイスター",
+      "召喚魔術",
+      "暴走魔法陣",
+      "召喚獣メルカバー",
+      "召喚獣アウゴエイデス",
+      "追憶のアレイスター",
+      "法の神霊アイワス",
     ],
     tier: "tier4",
     deckType: "ミッド型",
-    summonMethods: ["リンク"],
+    summonMethods: ["融合"],
     summary:
-      "エンゲージのサーチと墓地レイの自己蘇生で戦う魔法軸リンクテーマ。エンゲージを止めることと、墓地のレイを除外して後続を断つことが攻略の鍵。",
+      "アレイスター1枚から召喚魔術へ繋ぎメルカバー等の融合体で制圧する安定型テーマ。アレイスターのサーチ阻止か、召喚魔術の墓地融合対象を除外すると動きが止まる。",
+    handTraps: createStandardHandTrapMemos({
+      urara: {
+        target: "召喚師アレイスター（サーチ効果） / 暴走魔法陣",
+        priority: "high",
+      },
+      "maxx-c": {
+        target: "召喚魔術発動時（1〜2ドローで止まりやすいため優先度低め）",
+        priority: "low",
+      },
+      fuwalos: {
+        target: "融合召喚・リンク召喚連打時（ドロー数は控えめ）",
+        priority: "low",
+      },
+      "imperm-veiler": {
+        target: "召喚師アレイスター（召喚時効果） / 召喚獣メルカバー",
+        priority: "high",
+      },
+      impulse: {
+        target: "召喚魔術（融合召喚を直接無効化）",
+        priority: "high",
+      },
+      ogre: {
+        target: "暴走魔法陣（発動時のサーチを破壊で不発にする）",
+        priority: "high",
+      },
+      belle: {
+        target: "召喚魔術（墓地除外を含む融合） / 墓地の召喚魔術の回収効果",
+        priority: "high",
+      },
+      nibiru: {
+        target: "召喚回数が少なく発動機会はほぼない",
+        priority: "low",
+      },
+      droll: {
+        target: "暴走魔法陣のサーチ後（続くアレイスターのサーチを封鎖）",
+        priority: "high",
+      },
+    }),
+    updatedAt: TEMPLATE_TIMESTAMP,
+  },
+  {
+    id: "tpl-rikka",
+    themeName: "六花",
+    aliases: [
+      "りっか",
+      "植物リンク",
+      "植物GS",
+      "六花来々",
+      "サンアバロン六花",
+      "ボタン",
+    ],
+    signatureCards: [
+      "六花のひとひら",
+      "六花精ボタン",
+      "六花のしらひめ",
+      "六花精スノードロップ",
+      "六花来々",
+      "六花絢爛",
+      "六花薄氷",
+      "六花聖ストレナエ",
+      "六花聖ティアドロップ",
+    ],
+    tier: "tier4",
+    deckType: "展開型",
+    summonMethods: ["エクシーズ", "リンク"],
+    summary:
+      "「六花来々」で相手モンスターをリリースコストに肩代わりしつつ、植物族の連続展開とリリース除去で制圧するテーマ。初動の六花精ボタン・六花絢爛や中継のアロマセラフィ－ジャスミンを止めるのが最優先。",
     handTraps: createStandardHandTrapMemos(
       {
         urara: {
-          target: "閃刀起動－エンゲージ（最優先） / 閃刀姫－シズク",
+          target:
+            "六花精ボタン（最優先） / 六花絢爛（コスト消費が大打撃） / アロマセラフィ－ジャスミン",
           priority: "high",
         },
         "maxx-c": {
           target:
-            "リンケージやホーネットビット発動時（ドロー枚数は伸びにくい）",
-          priority: "low",
+            "植物リンク・エクシーズ展開開始時（特殊召喚回数が多く大量ドローが狙える）",
+          priority: "high",
         },
         fuwalos: {
-          target: "リンク召喚連打時（ただし1〜2ドローで止まりやすい）",
-          priority: "low",
+          target:
+            "サンアバロンやジャスミン経由のEX連続展開前（非常に刺さりやすい）",
+          priority: "high",
         },
         "imperm-veiler": {
-          target: "閃刀姫－カガリ（エンゲージ回収阻止） / 閃刀姫－シズク",
+          target: "六花精ボタン / 六花のひとひら / アロマセラフィ－ジャスミン",
           priority: "high",
         },
         impulse: {
-          target: "閃刀起動－リンケージ / レイの墓地蘇生効果",
-          priority: "medium",
-        },
-        ogre: {
-          target: "マルチロール / エリアゼロの起動効果",
-          priority: "medium",
-        },
-        belle: {
-          target: "閃刀姫－カガリの墓地回収 / レイの墓地蘇生 / レムニスゲート",
+          target:
+            "アロマセラフィ－ジャスミンのリクルート / 六花精スノードロップ / ストレナエのEX特殊召喚",
           priority: "high",
         },
+        ogre: {
+          target:
+            "六花来々（セット効果発動時に破壊して相手モンスターのリリース肩代わりを消す）",
+          priority: "high",
+        },
+        belle: {
+          target:
+            "六花のしらひめの墓地効果（デッキ戻し無効） / 六花のひとひらの自己蘇生",
+          priority: "medium",
+        },
         nibiru: {
-          target: "召喚回数が少なく発動機会はほぼない",
-          priority: "low",
+          target:
+            "六花のしらひめや万能無効が揃う前の5体目（展開が長いため通りやすい）",
+          priority: "high",
         },
         droll: {
           target:
-            "エンゲージや増援の最初のサーチ後（連打・ドローを完全に封鎖）",
+            "六花のひとひら・ボタン・六花絢爛の最初のサーチ後（後続のサーチ連鎖を封鎖）",
           priority: "high",
         },
       },
       [
         {
-          id: "bystial",
-          label: "深淵の獣（ビーステッド）",
-          target:
-            "墓地の閃刀姫－レイ（闇属性）をフリーチェーン除外して継戦を断つ",
-          priority: "high",
-        },
-        {
           id: "dd-crow",
           label: "D.D.クロウ",
-          target: "墓地の閃刀姫－レイ / カガリ対象のエンゲージを除外",
+          target:
+            "墓地の六花のしらひめ（モンスター効果無効）やひとひらを除外して妨害・継戦を削る",
           priority: "high",
         },
       ],
     ),
     updatedAt: TEMPLATE_TIMESTAMP,
   },
+
+  // --- Tier 5（前半） ---
   {
     id: "tpl-train",
     themeName: "列車",
@@ -284,7 +233,7 @@ export const MID_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
       "超弩級砲塔列車グスタフ・マックス",
       "No.81 超弩級砲塔列車スペリオル・ドーラ",
     ],
-    tier: "tier4",
+    tier: "tier5",
     deckType: "ミッド型",
     summonMethods: ["エクシーズ", "リンク"],
     summary:
@@ -343,66 +292,6 @@ export const MID_TIER_TEMPLATES: readonly CheatSheetEntry[] = [
         },
       ],
     ),
-    updatedAt: TEMPLATE_TIMESTAMP,
-  },
-
-  // --- Tier 5（前半） ---
-  {
-    id: "tpl-invoked",
-    themeName: "召喚獣",
-    aliases: ["アレイスター", "召喚魔術", "メルカバー"],
-    signatureCards: [
-      "召喚師アレイスター",
-      "召喚魔術",
-      "暴走魔法陣",
-      "召喚獣メルカバー",
-      "召喚獣アウゴエイデス",
-      "追憶のアレイスター",
-      "法の神霊アイワス",
-    ],
-    tier: "tier5",
-    deckType: "ミッド型",
-    summonMethods: ["融合"],
-    summary:
-      "アレイスター1枚から召喚魔術へ繋ぎメルカバー等の融合体で制圧する安定型テーマ。アレイスターのサーチ阻止か、召喚魔術の墓地融合対象を除外すると動きが止まる。",
-    handTraps: createStandardHandTrapMemos({
-      urara: {
-        target: "召喚師アレイスター（サーチ効果） / 暴走魔法陣",
-        priority: "high",
-      },
-      "maxx-c": {
-        target: "召喚魔術発動時（1〜2ドローで止まりやすいため優先度低め）",
-        priority: "low",
-      },
-      fuwalos: {
-        target: "融合召喚・リンク召喚連打時（ドロー数は控えめ）",
-        priority: "low",
-      },
-      "imperm-veiler": {
-        target: "召喚師アレイスター（召喚時効果） / 召喚獣メルカバー",
-        priority: "high",
-      },
-      impulse: {
-        target: "召喚魔術（融合召喚を直接無効化）",
-        priority: "high",
-      },
-      ogre: {
-        target: "暴走魔法陣（発動時のサーチを破壊で不発にする）",
-        priority: "high",
-      },
-      belle: {
-        target: "召喚魔術（墓地除外を含む融合） / 墓地の召喚魔術の回収効果",
-        priority: "high",
-      },
-      nibiru: {
-        target: "召喚回数が少なく発動機会はほぼない",
-        priority: "low",
-      },
-      droll: {
-        target: "暴走魔法陣のサーチ後（続くアレイスターのサーチを封鎖）",
-        priority: "high",
-      },
-    }),
     updatedAt: TEMPLATE_TIMESTAMP,
   },
   {
