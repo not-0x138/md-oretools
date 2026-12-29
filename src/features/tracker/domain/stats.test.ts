@@ -187,6 +187,33 @@ describe("filterDuelRecords & countActiveFilters", () => {
         now,
       ).map((r) => r.id),
     ).toEqual(["r1", "r2"]);
+
+    // this_month / custom / turnOrder / playerDeckId / opponentQuery フィルタ
+    expect(
+      filterDuelRecords(
+        records,
+        {
+          ...DEFAULT_TRACKER_FILTER,
+          periodPreset: "this_month",
+          turnOrder: "first",
+          opponentQuery: "r-ace",
+        },
+        now,
+      ).map((r) => r.id),
+    ).toEqual(["r3"]);
+
+    expect(
+      filterDuelRecords(
+        records,
+        {
+          ...DEFAULT_TRACKER_FILTER,
+          periodPreset: "custom",
+          customStart: "2026-11-25T00:00:00.000Z",
+          customEnd: "2026-11-25T10:00:00.000Z",
+        },
+        now,
+      ).map((r) => r.id),
+    ).toEqual(["r2"]);
   });
 
   it("適用中のフィルタ数を正確にカウントする", () => {
@@ -322,5 +349,47 @@ describe("calculateTrackerStatistics", () => {
     expect(accident?.overall.total).toBe(2);
     expect(accident?.overall.winRate).toBe(0);
     expect(accident?.occurrenceRate).toBeCloseTo(0.4, 5);
+  });
+
+  it("コイン不明・未登録デッキ・分類ルール統合を含む場合も安全に集計する", () => {
+    expect(resolveAutoTurnOrder("unknown", "unknown", false, false)).toBe(
+      "unknown",
+    );
+    const records: DuelRecord[] = [
+      createRecord({
+        id: "u1",
+        playerDeckId: "deleted-deck",
+        playerDeckName: "旧デッキ",
+        opponentDeck: "デモンスミススネークアイ",
+        coinFlip: "unknown",
+        turnOrder: "unknown",
+        result: "win",
+      }),
+      createRecord({
+        id: "u2",
+        playerDeckId: "deck-se",
+        playerDeckName: "スネークアイ",
+        opponentDeck: "スネークアイ",
+        coinFlip: "heads",
+        turnOrder: "first",
+        result: "lose",
+      }),
+    ];
+    const stats = calculateTrackerStatistics(records, sampleDecks, {
+      aliasRules: [
+        {
+          id: "rule-1",
+          from: "デモンスミススネークアイ",
+          to: "スネークアイ",
+          updatedAt: "2026-11-25T00:00:00.000Z",
+        },
+      ],
+    });
+    expect(stats.coin.unknown).toBe(1);
+    expect(stats.byOpponent).toHaveLength(1);
+    expect(stats.byOpponent[0]?.overall.total).toBe(2);
+    expect(
+      stats.byPlayerDeck.find((d) => d.id === "deleted-deck")?.archived,
+    ).toBe(true);
   });
 });

@@ -39,10 +39,24 @@ describe("filterAndSortDeckOptions", () => {
     expect(result.map((o) => o.id)).toEqual(["unknown", "se", "race", "tp"]);
   });
 
-  it("短縮入力（エイリアス）およびひらがな・カタカナ・全角半角ゆらぎでヒットする", () => {
-    expect(
-      filterAndSortDeckOptions(sampleOptions, "すね").map((o) => o.id),
-    ).toEqual(["se"]);
+  it("短縮入力（エイリアス）およびひらがな・カタカナ・全角半角ゆらぎでヒットし、完全一致・前方一致を優先する", () => {
+    const richOptions: SearchableDeckOption[] = [
+      {
+        id: "partial",
+        name: "デモンスミススネークアイ",
+        aliases: [],
+        pinned: false,
+      },
+      { id: "prefix", name: "スネークアイ炎王", aliases: [], pinned: false },
+      { id: "exact", name: "スネークアイ", aliases: ["スネ"], pinned: false },
+      { id: "alias-exact", name: "蛇眼純", aliases: ["すね"], pinned: false },
+    ];
+    const sorted = filterAndSortDeckOptions(richOptions, "すねーくあい");
+    expect(sorted.map((o) => o.id)).toEqual(["exact", "prefix", "partial"]);
+
+    const aliasSorted = filterAndSortDeckOptions(richOptions, "すね");
+    expect(aliasSorted[0]?.id).toBe("exact");
+
     expect(
       filterAndSortDeckOptions(sampleOptions, "テンパイ").map((o) => o.id),
     ).toEqual(["tp"]);
@@ -56,8 +70,8 @@ describe("filterAndSortDeckOptions", () => {
 });
 
 describe("parseAliasesInput", () => {
-  it("カンマ・読点・改行区切りのエイリアスを重複排除してパースする", () => {
-    expect(parseAliasesInput("スネ, 蛇眼、すね\n蛇眼 ")).toEqual([
+  it("カンマ・読点・改行区切りのエイリアスを空要素・重複排除してパースする", () => {
+    expect(parseAliasesInput("スネ, , 蛇眼、すね\n\n蛇眼 ")).toEqual([
       "スネ",
       "蛇眼",
     ]);

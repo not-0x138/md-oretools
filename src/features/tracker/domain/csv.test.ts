@@ -68,18 +68,36 @@ describe("exportDuelRecordsToCsv & parseDuelRecordsCsv", () => {
     expect(brokenHeader.errors[0]).toContain("必須列");
 
     const mixedCsv = [
-      "sheetName,playerDeckName,opponentDeck,result,coinFlip,turnOrder",
-      "シートA,スネークアイ,ユベル,勝ち,表,先攻",
-      "シートA,,ユベル,win,heads,first",
-      "シートA,天盃龍,粛声,draw,tails,second",
-    ].join("\n");
+      "sheetName,playedAt,matchType,rank,rating,dp,playerDeckName,opponentDeck,opponentDeckSize,coinFlip,turnOrder,result,tags,memo",
+      "シートA,2026-12-01T10:00:00.000Z,ランクマッチ,マスター1,,,スネークアイ,ユベル,40,表,先攻,勝ち,#事故|誘発貫通,メモ",
+      "シートA,invalid-date,dc,,abc,15000,天盃龍,,35,不明,不明,l,,",
+      "シートB,2026-12-02T10:00:00.000Z,room,,,,粛声,白き森,65,tails,second,lose,,",
+      "シートB,2026-12-03T10:00:00.000Z,other,,,,デモンスミス,青眼,45,裏,後攻,w,,",
+      "シートA,2026-12-01T10:00:00.000Z,ranked,,,, ,ユベル,,heads,first,win,,",
+      "シートA,2026-12-01T10:00:00.000Z,ranked,,,,天盃龍,粛声,,tails,second,draw,,",
+    ].join("\r\n");
 
     const parsed = parseDuelRecordsCsv(mixedCsv);
-    expect(parsed.rows).toHaveLength(1);
-    expect(parsed.rows[0]?.result).toBe("win");
-    expect(parsed.rows[0]?.coinFlip).toBe("heads");
-    expect(parsed.rows[0]?.turnOrder).toBe("first");
+    expect(parsed.rows).toHaveLength(4);
+    expect(parsed.rows[0]?.matchType).toBe("ranked");
+    expect(parsed.rows[0]?.tags).toEqual(["事故", "誘発貫通"]);
+    expect(parsed.rows[1]?.matchType).toBe("dc");
+    expect(parsed.rows[1]?.dp).toBe(15000);
+    expect(parsed.rows[1]?.opponentDeck).toBe("不明");
+    expect(parsed.rows[1]?.opponentDeckSize).toBeNull();
+    expect(parsed.rows[1]?.coinFlip).toBe("unknown");
+    expect(parsed.rows[1]?.turnOrder).toBe("unknown");
+    expect(parsed.rows[2]?.matchType).toBe("room");
+    expect(parsed.rows[2]?.opponentDeckSize).toBeNull();
+    expect(parsed.rows[3]?.matchType).toBe("other");
+    expect(parsed.rows[3]?.opponentDeckSize).toBe(45);
     expect(parsed.errors).toHaveLength(2);
+  });
+
+  it("データ行が空の CSV をエラーで拒否する", () => {
+    const emptyRes = parseDuelRecordsCsv("sheetName,playerDeckName,result\n");
+    expect(emptyRes.rows).toHaveLength(0);
+    expect(emptyRes.errors).toHaveLength(1);
   });
 
   it("日付入りの CSV ファイル名を生成する", () => {
