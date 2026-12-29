@@ -176,9 +176,22 @@ export interface LiveDuelSession {
   lastUpdatedAt: string | null;
 }
 
+export interface ResultPromptGateState {
+  /** 現在の決着画面に対して、すでに確認ダイアログを表示または登録済みか */
+  suppressedUntilClear: boolean;
+  /** 最後に勝敗テキストを検知した（または登録・却下操作した）時刻(ms) */
+  lastResultSeenAtMs: number | null;
+}
+
 export type LiveSessionEvent =
   | { type: "coin_detected"; coinFlip: CoinFlipValue; at: string }
+  | { type: "coin_manual_set"; coinFlip: CoinFlipValue | null; at: string }
   | { type: "turn_order_detected"; turnOrder: TurnOrderValue; at: string }
+  | {
+      type: "turn_order_manual_set";
+      turnOrder: TurnOrderValue | null;
+      at: string;
+    }
   | {
       type: "opponent_inferred";
       themeId: string;
