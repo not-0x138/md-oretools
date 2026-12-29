@@ -14,10 +14,10 @@ flowchart TB
     subgraph Client["ユーザー PC（ローカル完結）"]
         MD["遊戯王マスターデュエル\n(プロセス・通信には一切非接触)"]
         subgraph Browser["Web ブラウザ"]
-            UI["React SPA\n(Tailwind CSS + shadcn/ui)"]
+            UI["React SPA\n(Tailwind CSS + shadcn/ui\n+ 別ウィンドウ PiP/Popout)"]
             Engine["画面認識エンジン\n(Canvas + Tesseract.js + Fuse.js)"]
             Store["永続化層\n(IndexedDB / localStorage)"]
-            Export["JSON バックアップ\n(Zod バリデーション)"]
+            Export["JSON バックアップ / CSV 入出力\n(Zod バリデーション)"]
         end
         MD -. "getDisplayMedia (映像フレームのみ)" .-> Engine
         Engine -->|"検知イベント\n(コイン/勝敗/相手テーマ)"| UI
@@ -104,11 +104,11 @@ sequenceDiagram
 ブラウザ完結アプリでは、アップデート時のデータ破損およびブラウザ側のストレージ削除対策が最重要です。
 
 - **永続化レイヤーの役割分担**:
-  - Phase 1 からアプリデータ（プリセット・誘発カンペ・対戦ログ・デッキ・ROI 設定）は **IndexedDB（Dexie.js）** に統一し、`localStorage` はサイドバー状態など軽量な UI 設定のみに限定する。
+  - Phase 1 からアプリデータ（`simulatorPresets` / `cheatSheetOverrides` / `duelSheets` / `playerDecks` / `opponentDecks` / `duelTags` / `opponentAliasRules` / `duelRecords` / `captureSettings`）は **IndexedDB（Dexie.js v4）** に統一し、`localStorage` はサイドバー状態・選択中シート・履歴表示列設定など軽量な UI 設定のみに限定する。
 - **スキーマバージョニングと Zod 4 検証**:
-  - IndexedDB（Dexie.js）の `version(n)` を用いて段階的にマイグレーションを定義する。
+  - IndexedDB（Dexie.js）の `version(n)` を用いて段階的にマイグレーションを定義する。読み込み時は各レコードを Zod スキーマで検証し、旧形式や破損レコードがあっても正常データのみで動作継続しつつ UI 上で件数を通知する。
   - JSON エクスポート共通エンベロープ（`src/shared/schemas/backup.ts`）に `schemaVersion`・`exportedAt` を持たせ、現行バージョンより未来の未対応スキーマは明示的に拒否する。各 feature のデータスキーマを集約した完全スキーマは `src/app/` 層で `createBackupSchema()` により合成する。
-  - JSON インポート時は **「全置換（上書き）」** と **「マージ（ID ベースで追加・更新）」** を選択可能にする。
+  - JSON インポート時は **「全置換（上書き）」** と **「マージ（ID ベースで追加・更新）」** を選択可能にする。また、戦績ログ単体ではクラウド同期の代替として複数シート対応の **CSV エクスポート／インポート**（`src/features/tracker/domain/csv.ts`）を提供する。
 - **ストレージ消失・競合対策**:
   - `navigator.storage.persist()` を要求し、ブラウザの自動ストレージ追い出しを緩和する。
   - オリジン単位でデータが分離されるため（`*.pages.dev`・PR プレビュー・独自ドメイン間で非共有）、定期的な JSON バックアップ導線を UI に設ける。
@@ -125,6 +125,11 @@ sequenceDiagram
 
 - Vitest 既定環境は `node`（高速な純粋関数テスト向け）。
 - IndexedDB / DOM / Canvas をテストするファイルが必要になった場合は `// @vitest-environment jsdom`（または `happy-dom`）と `fake-indexeddb` をファイル単位で導入する方針とする。
+
+### 別ウィンドウ（ポップアウト小窓）表示の設計
+
+- **Document Picture-in-Picture API ＋ `ReactDOM.createPortal`**: Chromium 系ブラウザ（Chrome / Edge）では `window.documentPictureInPicture.requestWindow()` を優先利用し、マスターデュエル操作中でも背面に隠れない最前面固定（Always on Top）の小窓へ React コンポーネントをそのまま描画・リアルタイム同期する。
+- **フォールバックとスタイル同期**: Document PiP 非対応環境（Firefox / Safari 等）や、既に PiP ウィンドウが占有されている状態での 2 窓目以降は `window.open(..., "popup")` へ自動フォールバックする。親ウィンドウのスタイルシートと `document.documentElement.className`（ダークテーマ）を小窓へ同期コピーし、親タブ終了時（`beforeunload`）やアンマウント時に小窓を自動クローズする。
 
 ### 画面認識・OCR の技術リスクと対策
 
