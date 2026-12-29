@@ -5,6 +5,14 @@ import {
   DEFAULT_CHEAT_SHEET_TEMPLATES,
 } from "@/features/cheat-sheet";
 import {
+  createInitialLiveSession,
+  createInitialResultPromptGateState,
+  evaluateResultPromptGate,
+  type LiveDuelSession,
+  type LiveSessionEvent,
+  type ResultPromptGateState,
+  reduceLiveDuelSession,
+  resetResultPromptGate,
   type ScreenCaptureCallbacks,
   ScreenCaptureView,
   type ThemeDictionaryItem,
@@ -88,7 +96,25 @@ export function App() {
     readonly string[]
   >([]);
 
-  // デュエル画面が表示中のみイベントを受け取れるよう、App 層でコールバックを橋渡しする
+  // 進行中の対戦セッションと結果ポップアップ抑止状態は App 層で永続保持し、
+  // デュエル中に別タブへ移動してもコイントス・先攻後攻・相手デッキが消えないようにする
+  const [liveSession, setLiveSession] = useState<LiveDuelSession>(() =>
+    createInitialLiveSession(),
+  );
+  const liveSessionRef = useRef(liveSession);
+  liveSessionRef.current = liveSession;
+
+  const dispatchLiveSession = useCallback((event: LiveSessionEvent) => {
+    const nextSession = reduceLiveDuelSession(liveSessionRef.current, event);
+    liveSessionRef.current = nextSession;
+    setLiveSession(nextSession);
+  }, []);
+
+  const resultPromptGateRef = useRef<ResultPromptGateState>(
+    createInitialResultPromptGateState(),
+  );
+
+  // デュエル画面が表示中のみUI連携コールバックを受け取れるよう、App 層で橋渡しする
   const duelCallbacksRef = useRef<ScreenCaptureCallbacks>({});
   const registerDuelCallbacks = useCallback(
     (callbacks: ScreenCaptureCallbacks) => {
@@ -105,16 +131,42 @@ export function App() {
     extraExcludedCards,
     callbacks: {
       onCoinDetected: (coinFlip, at) => {
+        resultPromptGateRef.current = resetResultPromptGate();
+        dispatchLiveSession({ type: "coin_detected", coinFlip, at });
         duelCallbacksRef.current.onCoinDetected?.(coinFlip, at);
       },
       onTurnOrderDetected: (turnOrder, at) => {
+        resultPromptGateRef.current = resetResultPromptGate();
+        dispatchLiveSession({ type: "turn_order_detected", turnOrder, at });
         duelCallbacksRef.current.onTurnOrderDetected?.(turnOrder, at);
       },
       onOpponentInferred: (themeId, themeName, at) => {
+        dispatchLiveSession({
+          type: "opponent_inferred",
+          themeId,
+          themeName,
+          at,
+        });
         duelCallbacksRef.current.onOpponentInferred?.(themeId, themeName, at);
       },
       onResultDetected: (result, at) => {
         duelCallbacksRef.current.onResultDetected?.(result, at);
+      },
+      onResultFrameEvaluated: (result, at, atMs) => {
+        if (duelCallbacksRef.current.onResultFrameEvaluated) {
+          duelCallbacksRef.current.onResultFrameEvaluated(result, at, atMs);
+          return;
+        }
+        // デュエル画面が非表示の間も、リザルト画面からの離脱判定だけは進め続ける
+        const { nextState } = evaluateResultPromptGate(
+          resultPromptGateRef.current,
+          {
+            detectedResult: result,
+            nowMs: atMs,
+            isDialogOpen: false,
+          },
+        );
+        resultPromptGateRef.current = nextState;
       },
     },
   });
@@ -256,6 +308,10 @@ export function App() {
             key={`duel-mode-${dataVersion}`}
             capture={screenCapture}
             captureSettings={captureSettingsStore.settings}
+            session={liveSession}
+            sessionRef={liveSessionRef}
+            onDispatchSession={dispatchLiveSession}
+            resultPromptGateRef={resultPromptGateRef}
             onRegisterCallbacks={registerDuelCallbacks}
             onExtraExcludedCardsChange={setExtraExcludedCards}
             onEditingStateChange={setIsCheatSheetEditing}

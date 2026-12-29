@@ -11,7 +11,14 @@ import {
   Swords,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type MutableRefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,23 +36,24 @@ import {
   useCheatSheetDictionary,
 } from "@/features/cheat-sheet";
 import {
+  acknowledgeResultPrompt,
   type CaptureSettings,
-  type CoinFlipValue,
-  createInitialLiveSession,
   type DuelResultValue,
+  evaluateResultPromptGate,
   type LiveDuelSession,
   type LiveSessionEvent,
   normalizeRecognitionText,
-  reduceLiveDuelSession,
+  type ResultPromptGateState,
   type ScreenCaptureCallbacks,
   type ScreenCaptureController,
-  type TurnOrderValue,
 } from "@/features/screen-capture";
 import {
+  type CoinFlip,
   MATCH_TYPE_LABELS,
   MATCH_TYPE_OPTIONS,
   type MatchType,
   RANK_PRESETS,
+  type TurnOrder,
   useTrackerStore,
 } from "@/features/tracker";
 import { useTransientMessage } from "@/shared/lib/useTransientMessage";
@@ -53,6 +61,10 @@ import { useTransientMessage } from "@/shared/lib/useTransientMessage";
 interface DuelModeViewProps {
   capture: ScreenCaptureController;
   captureSettings: CaptureSettings;
+  session: LiveDuelSession;
+  sessionRef: MutableRefObject<LiveDuelSession>;
+  onDispatchSession: (event: LiveSessionEvent) => void;
+  resultPromptGateRef: MutableRefObject<ResultPromptGateState>;
   onRegisterCallbacks: (callbacks: ScreenCaptureCallbacks) => void;
   onExtraExcludedCardsChange: (cards: readonly string[]) => void;
   onEditingStateChange?: (isEditing: boolean) => void;
@@ -61,18 +73,20 @@ interface DuelModeViewProps {
 interface ConfirmRecordDraft {
   source: "auto" | "manual";
   result: DuelResultValue;
-  coinFlip: CoinFlipValue;
-  turnOrder: TurnOrderValue;
+  coinFlip: CoinFlip;
+  turnOrder: TurnOrder;
   opponentDeck: string;
   memo: string;
   playedAt: string;
 }
 
-const AUTO_RESULT_COOLDOWN_MS = 15_000;
-
 export function DuelModeView({
   capture,
   captureSettings,
+  session,
+  sessionRef,
+  onDispatchSession,
+  resultPromptGateRef,
   onRegisterCallbacks,
   onExtraExcludedCardsChange,
   onEditingStateChange,
@@ -100,12 +114,11 @@ export function DuelModeView({
   const [rank, setRank] = useState("");
   const [memo, setMemo] = useState("");
   const [showPreview, setShowPreview] = useState(false);
-  const [linkedThemeId, setLinkedThemeId] = useState<string | null>(null);
-  const [session, setSession] = useState<LiveDuelSession>(() =>
-    createInitialLiveSession(),
+  const [linkedThemeId, setLinkedThemeId] = useState<string | null>(
+    () => session.opponentThemeId,
   );
-  const sessionRef = useRef(session);
-  sessionRef.current = session;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
 
   // 登録前の確認ダイアログ用ドラフト（自動検知・手動ボタンのどちらも必ずここを通す）
   const [confirmDraft, setConfirmDraft] = useState<ConfirmRecordDraft | null>(
@@ -115,7 +128,6 @@ export function DuelModeView({
   confirmDraftRef.current = confirmDraft;
   const memoRef = useRef(memo);
   memoRef.current = memo;
-  const lastAutoPromptAtRef = useRef<number>(0);
 
   useEffect(() => {
     if (selectedDeckId && activeDecks.some((d) => d.id === selectedDeckId)) {
@@ -176,8 +188,8 @@ export function DuelModeView({
     async (
       payload: {
         result: DuelResultValue;
-        coinFlip: CoinFlipValue;
-        turnOrder: TurnOrderValue;
+        coinFlip: CoinFlip;
+        turnOrder: TurnOrder;
         opponentDeck: string;
         memo: string;
         playedAt: string;
@@ -217,26 +229,20 @@ export function DuelModeView({
     [activeSheetId, matchType, rank, saveRecord, selectedDeck, showToast],
   );
 
-  const dispatchSessionEvent = useCallback((event: LiveSessionEvent) => {
-    const nextSession = reduceLiveDuelSession(sessionRef.current, event);
-    sessionRef.current = nextSession;
-    setSession(nextSession);
-  }, []);
-
   const openConfirmDialog = useCallback(
     (result: DuelResultValue, source: "auto" | "manual", at: string) => {
       const current = sessionRef.current;
       setConfirmDraft({
         source,
         result,
-        coinFlip: current.coinFlip ?? "heads",
-        turnOrder: current.turnOrder ?? "first",
+        coinFlip: current.coinFlip ?? "unknown",
+        turnOrder: current.turnOrder ?? "unknown",
         opponentDeck: current.opponentDeck || "不明",
         memo: memoRef.current,
         playedAt: at,
       });
     },
-    [],
+    [sessionRef],
   );
 
   const {
@@ -259,34 +265,24 @@ export function DuelModeView({
 
   useEffect(() => {
     onRegisterCallbacks({
-      onCoinDetected: (coinFlip, at) => {
-        dispatchSessionEvent({ type: "coin_detected", coinFlip, at });
-      },
-      onTurnOrderDetected: (turnOrder, at) => {
-        dispatchSessionEvent({ type: "turn_order_detected", turnOrder, at });
-      },
-      onOpponentInferred: (themeId, themeName, at) => {
-        dispatchSessionEvent({
-          type: "opponent_inferred",
-          themeId,
-          themeName,
-          at,
-        });
+      onOpponentInferred: (themeId) => {
         if (captureSettings.autoSwitchCheatSheet) {
           setLinkedThemeId(themeId);
         }
       },
-      onResultDetected: (result, at) => {
-        // すでに確認ダイアログ表示中、または直前の自動検知からクールダウン内なら再表示しない
-        const now = Date.now();
-        if (
-          confirmDraftRef.current ||
-          now - lastAutoPromptAtRef.current < AUTO_RESULT_COOLDOWN_MS
-        ) {
-          return;
+      onResultFrameEvaluated: (result, at, atMs) => {
+        const { shouldPrompt, nextState } = evaluateResultPromptGate(
+          resultPromptGateRef.current,
+          {
+            detectedResult: result,
+            nowMs: atMs,
+            isDialogOpen: Boolean(confirmDraftRef.current),
+          },
+        );
+        resultPromptGateRef.current = nextState;
+        if (shouldPrompt && result) {
+          openConfirmDialog(result, "auto", at);
         }
-        lastAutoPromptAtRef.current = now;
-        openConfirmDialog(result, "auto", at);
       },
     });
     return () => {
@@ -294,9 +290,9 @@ export function DuelModeView({
     };
   }, [
     captureSettings.autoSwitchCheatSheet,
-    dispatchSessionEvent,
     onRegisterCallbacks,
     openConfirmDialog,
+    resultPromptGateRef,
   ]);
 
   useEffect(() => {
@@ -314,24 +310,40 @@ export function DuelModeView({
   }, [showPreview, stream]);
 
   const handleConfirmRegister = async () => {
-    if (!confirmDraft) {
+    if (!confirmDraft || isSubmittingRef.current) {
       return;
     }
-    const ok = await commitDuelResult(
-      {
-        result: confirmDraft.result,
-        coinFlip: confirmDraft.coinFlip,
-        turnOrder: confirmDraft.turnOrder,
-        opponentDeck: confirmDraft.opponentDeck,
-        memo: confirmDraft.memo,
-        playedAt: confirmDraft.playedAt,
-      },
-      "対戦結果を登録しました",
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
+    // 登録処理中・完了直後に同一リザルト画面から再ポップアップしないよう抑止状態を更新する
+    resultPromptGateRef.current = acknowledgeResultPrompt(
+      resultPromptGateRef.current,
+      Date.now(),
     );
-    if (ok) {
-      setConfirmDraft(null);
-      dispatchSessionEvent({ type: "reset_session" });
-      resetInference();
+    try {
+      const ok = await commitDuelResult(
+        {
+          result: confirmDraft.result,
+          coinFlip: confirmDraft.coinFlip,
+          turnOrder: confirmDraft.turnOrder,
+          opponentDeck: confirmDraft.opponentDeck,
+          memo: confirmDraft.memo,
+          playedAt: confirmDraft.playedAt,
+        },
+        "対戦結果を登録しました",
+      );
+      if (ok) {
+        resultPromptGateRef.current = acknowledgeResultPrompt(
+          resultPromptGateRef.current,
+          Date.now(),
+        );
+        setConfirmDraft(null);
+        onDispatchSession({ type: "reset_session" });
+        resetInference();
+      }
+    } finally {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -339,27 +351,48 @@ export function DuelModeView({
     if (!confirmDraftRef.current) {
       return;
     }
-    // 「いいえ」時は登録せず、確認画面で編集したメモ等を進行中フォームへ引き継いで手動編集へ戻す
+    // 「いいえ」時は登録せず、確認画面で編集した内容を進行中フォームへ引き継いで手動編集へ戻す
     const draft = confirmDraftRef.current;
+    const nowIso = new Date().toISOString();
     setMemo(draft.memo);
+    const nextCoin = draft.coinFlip === "unknown" ? null : draft.coinFlip;
+    if (nextCoin !== sessionRef.current.coinFlip) {
+      onDispatchSession({
+        type: "coin_manual_set",
+        coinFlip: nextCoin,
+        at: nowIso,
+      });
+    }
+    const nextTurnOrder =
+      draft.turnOrder === "unknown" ? null : draft.turnOrder;
+    if (nextTurnOrder !== sessionRef.current.turnOrder) {
+      onDispatchSession({
+        type: "turn_order_manual_set",
+        turnOrder: nextTurnOrder,
+        at: nowIso,
+      });
+    }
     if (
       draft.opponentDeck &&
       draft.opponentDeck !== sessionRef.current.opponentDeck
     ) {
-      dispatchSessionEvent({
+      onDispatchSession({
         type: "opponent_manual_set",
         opponentDeck: draft.opponentDeck,
         themeId: sessionRef.current.opponentThemeId,
-        at: new Date().toISOString(),
+        at: nowIso,
       });
     }
     setConfirmDraft(null);
-    // 同じリザルト画面が映り続けていてもすぐに再ポップアップしないようクールダウンを更新する
-    lastAutoPromptAtRef.current = Date.now();
+    // 同じリザルト画面が映り続けていても再ポップアップしないよう抑止状態を更新する
+    resultPromptGateRef.current = acknowledgeResultPrompt(
+      resultPromptGateRef.current,
+      Date.now(),
+    );
     window.setTimeout(() => {
       document.getElementById("duel-memo")?.focus();
     }, 0);
-  }, [dispatchSessionEvent]);
+  }, [onDispatchSession, resultPromptGateRef, sessionRef]);
 
   useEffect(() => {
     if (!confirmDraft) {
@@ -397,7 +430,7 @@ export function DuelModeView({
     const matched = cheatSheetEntries.find(
       (entry) => entry.themeName === value,
     );
-    dispatchSessionEvent({
+    onDispatchSession({
       type: "opponent_manual_set",
       opponentDeck: value,
       themeId: matched?.id ?? null,
@@ -668,7 +701,7 @@ export function DuelModeView({
                   <span className="text-[11px] font-medium text-muted-foreground">
                     コイントス
                   </span>
-                  <div className="grid grid-cols-2 gap-1">
+                  <div className="grid grid-cols-3 gap-1">
                     <Button
                       type="button"
                       size="sm"
@@ -701,6 +734,22 @@ export function DuelModeView({
                     >
                       裏
                     </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={
+                        confirmDraft.coinFlip === "unknown"
+                          ? "default"
+                          : "outline"
+                      }
+                      onClick={() =>
+                        setConfirmDraft((prev) =>
+                          prev ? { ...prev, coinFlip: "unknown" } : null,
+                        )
+                      }
+                    >
+                      不明
+                    </Button>
                   </div>
                 </div>
 
@@ -708,7 +757,7 @@ export function DuelModeView({
                   <span className="text-[11px] font-medium text-muted-foreground">
                     先攻・後攻
                   </span>
-                  <div className="grid grid-cols-2 gap-1">
+                  <div className="grid grid-cols-3 gap-1">
                     <Button
                       type="button"
                       size="sm"
@@ -740,6 +789,22 @@ export function DuelModeView({
                       }
                     >
                       後攻
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={
+                        confirmDraft.turnOrder === "unknown"
+                          ? "default"
+                          : "outline"
+                      }
+                      onClick={() =>
+                        setConfirmDraft((prev) =>
+                          prev ? { ...prev, turnOrder: "unknown" } : null,
+                        )
+                      }
+                    >
+                      不明
                     </Button>
                   </div>
                 </div>
@@ -796,7 +861,7 @@ export function DuelModeView({
                 <Button
                   type="button"
                   size="sm"
-                  disabled={!selectedDeck}
+                  disabled={!selectedDeck || isSubmitting}
                   onClick={() => void handleConfirmRegister()}
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -838,7 +903,7 @@ export function DuelModeView({
                   size="sm"
                   variant="ghost"
                   onClick={() => {
-                    dispatchSessionEvent({ type: "reset_session" });
+                    onDispatchSession({ type: "reset_session" });
                     resetInference();
                   }}
                 >
@@ -946,8 +1011,8 @@ export function DuelModeView({
                         session.coinFlip === "heads" ? "default" : "outline"
                       }
                       onClick={() =>
-                        dispatchSessionEvent({
-                          type: "coin_detected",
+                        onDispatchSession({
+                          type: "coin_manual_set",
                           coinFlip: "heads",
                           at: new Date().toISOString(),
                         })
@@ -962,8 +1027,8 @@ export function DuelModeView({
                         session.coinFlip === "tails" ? "default" : "outline"
                       }
                       onClick={() =>
-                        dispatchSessionEvent({
-                          type: "coin_detected",
+                        onDispatchSession({
+                          type: "coin_manual_set",
                           coinFlip: "tails",
                           at: new Date().toISOString(),
                         })
@@ -984,8 +1049,8 @@ export function DuelModeView({
                         session.turnOrder === "first" ? "default" : "outline"
                       }
                       onClick={() =>
-                        dispatchSessionEvent({
-                          type: "turn_order_detected",
+                        onDispatchSession({
+                          type: "turn_order_manual_set",
                           turnOrder: "first",
                           at: new Date().toISOString(),
                         })
@@ -1000,8 +1065,8 @@ export function DuelModeView({
                         session.turnOrder === "second" ? "default" : "outline"
                       }
                       onClick={() =>
-                        dispatchSessionEvent({
-                          type: "turn_order_detected",
+                        onDispatchSession({
+                          type: "turn_order_manual_set",
                           turnOrder: "second",
                           at: new Date().toISOString(),
                         })

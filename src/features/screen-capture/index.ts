@@ -1,11 +1,16 @@
 export { RoiOverlayPreview } from "./components/RoiOverlayPreview";
 export { ScreenCaptureView } from "./components/ScreenCaptureView";
 export {
+  acknowledgeResultPrompt,
   createInitialLiveSession,
+  createInitialResultPromptGateState,
   detectCoinFlipFromText,
   detectDuelResultFromText,
   detectTurnOrderFromText,
+  evaluateResultPromptGate,
+  RESULT_CLEAR_GRACE_MS,
   reduceLiveDuelSession,
+  resetResultPromptGate,
 } from "./domain/eventDetector";
 export {
   accumulateInferenceScore,
@@ -37,6 +42,7 @@ export {
   type InferenceEngineState,
   type LiveDuelSession,
   type LiveSessionEvent,
+  type ResultPromptGateState,
   type RoiRect,
   type RoiRegionKey,
   roiRectSchema,

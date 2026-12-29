@@ -42,6 +42,12 @@ export interface ScreenCaptureCallbacks {
   onTurnOrderDetected?: (turnOrder: TurnOrderValue, at: string) => void;
   onOpponentInferred?: (themeId: string, themeName: string, at: string) => void;
   onResultDetected?: (result: DuelResultValue, at: string) => void;
+  /** 1フレームの読み取り完了時に勝敗テキストの有無を通知する（リザルト画面離脱の検知用） */
+  onResultFrameEvaluated?: (
+    result: DuelResultValue | null,
+    at: string,
+    atMs: number,
+  ) => void;
 }
 
 export interface UseScreenCaptureOptions {
@@ -631,6 +637,8 @@ export function useScreenCapture({
           currentSettings.rois.coin,
           currentSettings.rois.turnOrder,
         );
+        // 1フレーム内で降参メッセージ帯とリザルト領域の両方に反応しても、勝敗通知は1回に集約する
+        let frameDetectedResult: DuelResultValue | null = null;
 
         for (const region of ocrRegions) {
           let rawText = "";
@@ -684,7 +692,9 @@ export function useScreenCapture({
             // 追加OCRなしでここから勝敗も検知する。
             const messageResult = detectDuelResultFromText(rawText);
             if (messageResult) {
-              callbacksRef.current?.onResultDetected?.(messageResult, nowIso);
+              if (!frameDetectedResult) {
+                frameDetectedResult = messageResult;
+              }
               appendLog({
                 at: nowIso,
                 region: "result",
@@ -708,7 +718,9 @@ export function useScreenCapture({
           } else if (region === "result") {
             const result = detectDuelResultFromText(rawText);
             if (result) {
-              callbacksRef.current?.onResultDetected?.(result, nowIso);
+              if (!frameDetectedResult) {
+                frameDetectedResult = result;
+              }
               appendLog({
                 at: nowIso,
                 region,
@@ -776,6 +788,15 @@ export function useScreenCapture({
             }
           }
         }
+
+        if (frameDetectedResult) {
+          callbacksRef.current?.onResultDetected?.(frameDetectedResult, nowIso);
+        }
+        callbacksRef.current?.onResultFrameEvaluated?.(
+          frameDetectedResult,
+          nowIso,
+          nowMs,
+        );
       } catch {
         setError("画面の文字読み取り中にエラーが発生しました。");
       } finally {
