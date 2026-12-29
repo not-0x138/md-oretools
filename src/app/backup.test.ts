@@ -39,7 +39,11 @@ function createMemoryTables(): AppBackupTables {
   return {
     simulatorPresets: createMemoryTable(),
     cheatSheetOverrides: createMemoryTable(),
+    duelSheets: createMemoryTable(),
     playerDecks: createMemoryTable(),
+    opponentDecks: createMemoryTable(),
+    duelTags: createMemoryTable(),
+    opponentAliasRules: createMemoryTable(),
     duelRecords: createMemoryTable(),
     captureSettings: createMemoryTable(),
   };
@@ -78,28 +82,55 @@ function createSampleBackup(): AppBackup {
           updatedAt: "2026-11-26T10:00:00.000Z",
         },
       ],
+      duelSheets: [
+        {
+          id: "sheet-1",
+          name: "2026年11月 ランク戦",
+          archived: false,
+          createdAt: "2026-11-01T00:00:00.000Z",
+          updatedAt: "2026-11-01T00:00:00.000Z",
+        },
+      ],
       playerDecks: [
         {
           id: "deck-1",
           name: "スネークアイ",
           memo: "誘発厚め",
+          aliases: ["スネ"],
+          pinned: true,
+          preferSecond: false,
           archived: false,
           createdAt: "2026-11-26T09:00:00.000Z",
           updatedAt: "2026-11-26T10:00:00.000Z",
         },
       ],
+      opponentDecks: [],
+      duelTags: [
+        {
+          id: "tag-1",
+          name: "増G通った",
+          createdAt: "2026-11-26T09:00:00.000Z",
+          updatedAt: "2026-11-26T09:00:00.000Z",
+        },
+      ],
+      opponentAliasRules: [],
       duelRecords: [
         {
           id: "duel-1",
+          sheetId: "sheet-1",
           playedAt: "2026-11-26T10:30:00.000Z",
-          season: "2026-11 ランク戦",
+          matchType: "ranked",
           rank: "マスター1",
+          rating: null,
+          dp: null,
           playerDeckId: "deck-1",
           playerDeckName: "スネークアイ",
           opponentDeck: "天盃龍",
+          opponentDeckSize: 40,
           coinFlip: "heads",
           turnOrder: "first",
           result: "win",
+          tags: ["増G通った"],
           memo: "うららが刺さった",
           updatedAt: "2026-11-26T10:30:00.000Z",
         },
@@ -118,6 +149,7 @@ describe("parseAppBackupJson", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.backup.data.duelRecords).toHaveLength(1);
+      expect(result.backup.data.duelSheets).toHaveLength(1);
       expect(result.backup.data.playerDecks[0]?.name).toBe("スネークアイ");
     }
   });
@@ -156,11 +188,15 @@ describe("exportAllAppData & importAppData", () => {
     const incoming: AppBackup = buildAppBackup({
       simulatorPresets: [],
       cheatSheetOverrides: [],
+      duelSheets: [],
       playerDecks: [
         {
           id: "deck-1",
           name: "スネークアイ（改）",
           memo: "更新後",
+          aliases: [],
+          pinned: false,
+          preferSecond: false,
           archived: false,
           createdAt: "2026-11-26T09:00:00.000Z",
           updatedAt: "2026-11-26T11:00:00.000Z",
@@ -169,11 +205,17 @@ describe("exportAllAppData & importAppData", () => {
           id: "deck-2",
           name: "天盃龍",
           memo: "",
+          aliases: [],
+          pinned: false,
+          preferSecond: true,
           archived: false,
           createdAt: "2026-11-26T11:00:00.000Z",
           updatedAt: "2026-11-26T11:00:00.000Z",
         },
       ],
+      opponentDecks: [],
+      duelTags: [],
+      opponentAliasRules: [],
       duelRecords: [],
       captureSettings: [],
     });
@@ -182,6 +224,7 @@ describe("exportAllAppData & importAppData", () => {
     const exported = await exportAllAppData(tables);
 
     expect(exported.data.simulatorPresets).toHaveLength(1);
+    expect(exported.data.duelSheets).toHaveLength(1);
     expect(exported.data.duelRecords).toHaveLength(1);
     expect(exported.data.playerDecks).toHaveLength(2);
     expect(exported.data.playerDecks.find((d) => d.id === "deck-1")?.name).toBe(
@@ -196,7 +239,11 @@ describe("exportAllAppData & importAppData", () => {
     const emptyBackup = buildAppBackup({
       simulatorPresets: [],
       cheatSheetOverrides: [],
+      duelSheets: [],
       playerDecks: [],
+      opponentDecks: [],
+      duelTags: [],
+      opponentAliasRules: [],
       duelRecords: [],
       captureSettings: [],
     });
@@ -207,7 +254,11 @@ describe("exportAllAppData & importAppData", () => {
     expect(summary).toEqual({
       simulatorPresets: 0,
       cheatSheetOverrides: 0,
+      duelSheets: 0,
       playerDecks: 0,
+      opponentDecks: 0,
+      duelTags: 0,
+      opponentAliasRules: 0,
       duelRecords: 0,
       captureSettings: 0,
     });

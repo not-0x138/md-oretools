@@ -12,15 +12,14 @@ import { ComboboxInput } from "@/components/ui/combobox-input";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { isRankRequiredForSeason } from "../domain/stats";
 import {
   type CoinFlip,
-  DEFAULT_SEASON_LABEL,
   type DuelRecord,
   type DuelResult,
+  MATCH_TYPE_OPTIONS,
+  type MatchType,
   type PlayerDeck,
   RANK_PRESETS,
-  SEASON_EVENT_PRESETS,
   type TurnOrder,
 } from "../domain/types";
 import type { SaveDuelRecordInput } from "../hooks/useTrackerStore";
@@ -39,6 +38,7 @@ function toLocalDateTimeInputValue(isoOrDate: string | Date): string {
 }
 
 interface DuelRecordFormProps {
+  sheetId: string;
   decks: readonly PlayerDeck[];
   opponentSuggestions: readonly string[];
   editingRecord: DuelRecord | null;
@@ -51,6 +51,7 @@ interface DuelRecordFormProps {
 }
 
 export function DuelRecordForm({
+  sheetId,
   decks,
   opponentSuggestions,
   editingRecord,
@@ -79,7 +80,7 @@ export function DuelRecordForm({
         ]
       : activeDecks;
 
-  const [season, setSeason] = useState(DEFAULT_SEASON_LABEL);
+  const [matchType, setMatchType] = useState<MatchType>("ranked");
   const [rank, setRank] = useState("");
   const [playerDeckId, setPlayerDeckId] = useState(
     () => activeDecks[0]?.id ?? "",
@@ -97,7 +98,7 @@ export function DuelRecordForm({
 
   useEffect(() => {
     if (editingRecord) {
-      setSeason(editingRecord.season);
+      setMatchType(editingRecord.matchType);
       setRank(editingRecord.rank);
       setPlayerDeckId(editingRecord.playerDeckId);
       setOpponentDeck(editingRecord.opponentDeck);
@@ -117,15 +118,7 @@ export function DuelRecordForm({
     }
   }, [activeDecks, editingRecord, playerDeckId]);
 
-  const rankRequired = isRankRequiredForSeason(season);
-
-  const selectableSeasons = useMemo(
-    () =>
-      season && !SEASON_EVENT_PRESETS.includes(season)
-        ? [season, ...SEASON_EVENT_PRESETS]
-        : SEASON_EVENT_PRESETS,
-    [season],
-  );
+  const rankRequired = matchType === "ranked";
 
   const selectableRanks = useMemo(
     () =>
@@ -135,10 +128,9 @@ export function DuelRecordForm({
     [rank],
   );
 
-  const handleSeasonChange = (nextSeason: string) => {
-    setSeason(nextSeason);
-    // DC へ切り替えた際、前回のランク帯が誤って残るのを防ぐ
-    if (!isRankRequiredForSeason(nextSeason)) {
+  const handleMatchTypeChange = (nextType: MatchType) => {
+    setMatchType(nextType);
+    if (nextType !== "ranked") {
       setRank("");
     }
   };
@@ -168,12 +160,7 @@ export function DuelRecordForm({
     const resolvedDeckName =
       selectedDeck?.name ?? editingRecord?.playerDeckName ?? "";
 
-    if (
-      !season.trim() ||
-      (rankRequired && !rank.trim()) ||
-      !playerDeckId ||
-      !resolvedDeckName
-    ) {
+    if (!playerDeckId || !resolvedDeckName) {
       return;
     }
 
@@ -186,15 +173,20 @@ export function DuelRecordForm({
     try {
       const saved = await onSave(
         {
+          sheetId: editingRecord?.sheetId ?? sheetId,
           playedAt: playedAtIso,
-          season: season.trim(),
-          rank: rank.trim(),
+          matchType,
+          rank: rankRequired ? rank.trim() : "",
+          rating: null,
+          dp: null,
           playerDeckId,
           playerDeckName: resolvedDeckName,
           opponentDeck: opponentDeck.trim() || "不明",
+          opponentDeckSize: null,
           coinFlip,
           turnOrder,
           result,
+          tags: editingRecord?.tags ?? [],
           memo,
         },
         editingRecord?.id,
@@ -280,19 +272,21 @@ export function DuelRecordForm({
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1.5">
                 <label
-                  htmlFor="tracker-season"
+                  htmlFor="tracker-match-type"
                   className="text-xs font-medium text-muted-foreground"
                 >
-                  モード / イベント
+                  対戦種別
                 </label>
                 <Select
-                  id="tracker-season"
-                  value={season}
-                  onChange={(e) => handleSeasonChange(e.target.value)}
+                  id="tracker-match-type"
+                  value={matchType}
+                  onChange={(e) =>
+                    handleMatchTypeChange(e.target.value as MatchType)
+                  }
                 >
-                  {selectableSeasons.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
+                  {MATCH_TYPE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
                     </option>
                   ))}
                 </Select>
@@ -478,12 +472,7 @@ export function DuelRecordForm({
               </div>
               <Button
                 type="submit"
-                disabled={
-                  isSaving ||
-                  !season.trim() ||
-                  (rankRequired && !rank.trim()) ||
-                  !playerDeckId
-                }
+                disabled={isSaving || !playerDeckId}
                 className="sm:min-w-36"
               >
                 <Check className="h-4 w-4" />

@@ -21,12 +21,17 @@ import { Select } from "@/components/ui/select";
 import { useTransientMessage } from "@/shared/lib/useTransientMessage";
 import {
   calculateTrackerStatistics,
-  extractMonthOptions,
-  extractSeasonOptions,
   filterDuelRecords,
   sortDuelRecordsByPlayedAtDesc,
 } from "../domain/stats";
-import type { DuelRecord, TrackerFilter } from "../domain/types";
+import {
+  DEFAULT_TRACKER_FILTER,
+  type DuelRecord,
+  MATCH_TYPE_LABELS,
+  MATCH_TYPE_OPTIONS,
+  type MatchType,
+  type TrackerFilter,
+} from "../domain/types";
 import { useTrackerStore } from "../hooks/useTrackerStore";
 import { DeckManagerPanel } from "./DeckManagerPanel";
 import { DuelRecordForm } from "./DuelRecordForm";
@@ -40,12 +45,15 @@ interface TrackerViewProps {
 
 const DEFAULT_HISTORY_LIMIT = 10;
 
-function formatYearMonthLabel(yearMonth: string): string {
-  const [year, month] = yearMonth.split("-");
-  if (!year || !month) {
-    return yearMonth;
+function formatRecordScore(record: DuelRecord): string {
+  if (record.matchType === "ranked" && record.rank) return record.rank;
+  if (record.matchType === "rating" && record.rating !== null) {
+    return `レート ${record.rating}`;
   }
-  return `${year}年${Number(month)}月`;
+  if (record.matchType === "dc" && record.dp !== null) {
+    return `DP ${record.dp.toLocaleString()}`;
+  }
+  return "";
 }
 
 function formatPlayedAt(iso: string): string {
@@ -62,6 +70,8 @@ function formatPlayedAt(iso: string): string {
 
 export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
   const {
+    sheets,
+    activeSheetId,
     decks,
     records,
     isLoading,
@@ -78,28 +88,13 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
   const [activeTab, setActiveTab] = useState<TrackerTab>("log");
   const [editingRecord, setEditingRecord] = useState<DuelRecord | null>(null);
   const [showAllHistory, setShowAllHistory] = useState(false);
-  const [filter, setFilter] = useState<TrackerFilter>({
-    month: "all",
-    season: "all",
-    playerDeckId: "all",
-    opponentQuery: "",
-  });
+  const [filter, setFilter] = useState<TrackerFilter>(DEFAULT_TRACKER_FILTER);
   const { message: statusMessage, show: showStatusMessage } =
     useTransientMessage();
 
   const sortedRecords = useMemo(
     () => sortDuelRecordsByPlayedAtDesc(records),
     [records],
-  );
-
-  const monthOptions = useMemo(
-    () => extractMonthOptions(sortedRecords),
-    [sortedRecords],
-  );
-
-  const seasonOptions = useMemo(
-    () => extractSeasonOptions(sortedRecords),
-    [sortedRecords],
   );
 
   const opponentSuggestions = useMemo(() => {
@@ -235,22 +230,26 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1">
                 <label
-                  htmlFor="filter-month"
+                  htmlFor="filter-sheet"
                   className="text-xs font-medium text-muted-foreground"
                 >
-                  月で絞り込み
+                  シートで絞り込み
                 </label>
                 <Select
-                  id="filter-month"
-                  value={filter.month}
+                  id="filter-sheet"
+                  value={filter.sheetIds[0] ?? "all"}
                   onChange={(e) =>
-                    setFilter((prev) => ({ ...prev, month: e.target.value }))
+                    setFilter((prev) => ({
+                      ...prev,
+                      sheetIds:
+                        e.target.value === "all" ? [] : [e.target.value],
+                    }))
                   }
                 >
-                  <option value="all">すべての月</option>
-                  {monthOptions.map((ym) => (
-                    <option key={ym} value={ym}>
-                      {formatYearMonthLabel(ym)}
+                  <option value="all">すべてのシート</option>
+                  {sheets.map((sheet) => (
+                    <option key={sheet.id} value={sheet.id}>
+                      {sheet.name}
                     </option>
                   ))}
                 </Select>
@@ -258,22 +257,28 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
 
               <div className="space-y-1">
                 <label
-                  htmlFor="filter-season"
+                  htmlFor="filter-match-type"
                   className="text-xs font-medium text-muted-foreground"
                 >
-                  モード / イベントで絞り込み
+                  対戦種別で絞り込み
                 </label>
                 <Select
-                  id="filter-season"
-                  value={filter.season}
+                  id="filter-match-type"
+                  value={filter.matchTypes[0] ?? "all"}
                   onChange={(e) =>
-                    setFilter((prev) => ({ ...prev, season: e.target.value }))
+                    setFilter((prev) => ({
+                      ...prev,
+                      matchTypes:
+                        e.target.value === "all"
+                          ? []
+                          : [e.target.value as MatchType],
+                    }))
                   }
                 >
-                  <option value="all">すべてのモード</option>
-                  {seasonOptions.map((season) => (
-                    <option key={season} value={season}>
-                      {season}
+                  <option value="all">すべての種別</option>
+                  {MATCH_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
                     </option>
                   ))}
                 </Select>
@@ -380,6 +385,7 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
       ) : (
         <div className="space-y-6">
           <DuelRecordForm
+            sheetId={activeSheetId}
             decks={decks}
             opponentSuggestions={opponentSuggestions}
             editingRecord={editingRecord}
@@ -463,17 +469,28 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
                               {record.result === "win" ? "WIN" : "LOSE"}
                             </Badge>
                             <Badge variant="outline">
-                              {record.turnOrder === "first" ? "先攻" : "後攻"}
+                              {record.turnOrder === "first"
+                                ? "先攻"
+                                : record.turnOrder === "second"
+                                  ? "後攻"
+                                  : "先後不明"}
                             </Badge>
                             <Badge variant="secondary">
-                              コイン{record.coinFlip === "heads" ? "表" : "裏"}
+                              コイン
+                              {record.coinFlip === "heads"
+                                ? "表"
+                                : record.coinFlip === "tails"
+                                  ? "裏"
+                                  : "不明"}
                             </Badge>
                             <span className="text-xs text-muted-foreground tabular-nums">
                               {formatPlayedAt(record.playedAt)}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              {record.season}
-                              {record.rank ? ` / ${record.rank}` : ""}
+                              {MATCH_TYPE_LABELS[record.matchType]}
+                              {formatRecordScore(record)
+                                ? ` / ${formatRecordScore(record)}`
+                                : ""}
                             </span>
                           </div>
 

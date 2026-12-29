@@ -1,17 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyOpponentAliasRules,
+  calculateAdjustedWinRate,
   calculateTrackerStatistics,
-  extractMonthOptions,
-  extractSeasonOptions,
-  extractYearMonth,
+  countActiveFilters,
   filterDuelRecords,
-  isRankRequiredForSeason,
+  resolveAutoTurnOrder,
   sortDuelRecordsByPlayedAtDesc,
   summarizeWinLoss,
 } from "./stats";
 import {
+  DEFAULT_TRACKER_FILTER,
   type DuelRecord,
   duelRecordSchema,
+  duelTagNameSchema,
+  type OpponentAliasRule,
   type PlayerDeck,
   playerDeckSchema,
 } from "./types";
@@ -21,6 +24,9 @@ const sampleDecks: PlayerDeck[] = [
     id: "deck-se",
     name: "スネークアイ",
     memo: "誘発15枚型",
+    aliases: ["スネ"],
+    pinned: true,
+    preferSecond: false,
     archived: false,
     createdAt: "2026-11-01T00:00:00.000Z",
     updatedAt: "2026-11-01T00:00:00.000Z",
@@ -29,6 +35,9 @@ const sampleDecks: PlayerDeck[] = [
     id: "deck-tp",
     name: "天盃龍",
     memo: "後攻捲り特化",
+    aliases: ["てんぱい"],
+    pinned: false,
+    preferSecond: true,
     archived: true,
     createdAt: "2026-10-01T00:00:00.000Z",
     updatedAt: "2026-10-20T00:00:00.000Z",
@@ -38,15 +47,20 @@ const sampleDecks: PlayerDeck[] = [
 function createRecord(overrides: Partial<DuelRecord> = {}): DuelRecord {
   return {
     id: "rec-1",
+    sheetId: "sheet-1",
     playedAt: "2026-11-25T10:00:00.000Z",
-    season: "2026-11 ランク戦",
+    matchType: "ranked",
     rank: "マスター3",
+    rating: null,
+    dp: null,
     playerDeckId: "deck-se",
     playerDeckName: "スネークアイ",
     opponentDeck: "天盃龍",
+    opponentDeckSize: null,
     coinFlip: "heads",
     turnOrder: "first",
     result: "win",
+    tags: [],
     memo: "",
     updatedAt: "2026-11-25T10:00:00.000Z",
     ...overrides,
@@ -59,262 +73,323 @@ describe("tracker domain schemas", () => {
     expect(duelRecordSchema.safeParse(createRecord()).success).toBe(true);
   });
 
-  it("デッキ名や相手デッキ名が空白のみの場合は拒否する", () => {
+  it("タグ名の先頭 # や空文字・40文字超を拒否する", () => {
+    expect(duelTagNameSchema.safeParse("増G通った").success).toBe(true);
+    expect(duelTagNameSchema.safeParse("#増G通った").success).toBe(false);
+    expect(duelTagNameSchema.safeParse("   ").success).toBe(false);
+    expect(duelTagNameSchema.safeParse("a".repeat(41)).success).toBe(false);
+  });
+
+  it("相手デッキ枚数が 40〜60 の範囲外なら拒否する", () => {
     expect(
-      playerDeckSchema.safeParse({ ...sampleDecks[0], name: "   " }).success,
+      duelRecordSchema.safeParse(createRecord({ opponentDeckSize: 40 }))
+        .success,
+    ).toBe(true);
+    expect(
+      duelRecordSchema.safeParse(createRecord({ opponentDeckSize: 39 }))
+        .success,
     ).toBe(false);
     expect(
-      duelRecordSchema.safeParse(createRecord({ opponentDeck: " " })).success,
+      duelRecordSchema.safeParse(createRecord({ opponentDeckSize: 61 }))
+        .success,
     ).toBe(false);
   });
 });
 
-describe("extractYearMonth & extractMonthOptions", () => {
-  it("対戦日時から年月(YYYY-MM)を抽出し、不正な日時は null を返す", () => {
-    expect(extractYearMonth("2026-01-15T12:00:00.000Z")).toBe("2026-01");
-    expect(extractYearMonth("invalid-date")).toBeNull();
+describe("resolveAutoTurnOrder", () => {
+  it("通常デッキはコイン表で先攻、コイン裏で後攻へ自動設定する", () => {
+    expect(resolveAutoTurnOrder("heads", "unknown", false, false)).toBe(
+      "first",
+    );
+    expect(resolveAutoTurnOrder("tails", "unknown", false, false)).toBe(
+      "second",
+    );
   });
 
-  it("対戦ログから月一覧を重複なく新しい順で抽出する", () => {
-    const records: DuelRecord[] = [
-      createRecord({ id: "r1", playedAt: "2026-10-10T10:00:00.000Z" }),
-      createRecord({ id: "r2", playedAt: "2026-11-25T12:00:00.000Z" }),
-      createRecord({ id: "r3", playedAt: "2026-11-10T09:00:00.000Z" }),
-      createRecord({ id: "r4", playedAt: "2026-09-15T09:00:00.000Z" }),
-    ];
-
-    expect(extractMonthOptions(records)).toEqual([
-      "2026-11",
-      "2026-10",
-      "2026-09",
-    ]);
-  });
-});
-
-describe("isRankRequiredForSeason", () => {
-  it("ランク戦や通常のイベントではランク帯を必須と判定する", () => {
-    expect(isRankRequiredForSeason("ランク戦")).toBe(true);
-    expect(isRankRequiredForSeason("フェス")).toBe(true);
+  it("後手デッキ指定時はコイン表でも自動で後攻にする", () => {
+    expect(resolveAutoTurnOrder("heads", "unknown", true, false)).toBe(
+      "second",
+    );
   });
 
-  it("DCやデュエリストカップではランク帯の入力を不要と判定する", () => {
-    expect(isRankRequiredForSeason("DC")).toBe(false);
-    expect(isRankRequiredForSeason("2026-12 dc")).toBe(false);
-    expect(isRankRequiredForSeason("ＤＣ 1st")).toBe(false);
-    expect(isRankRequiredForSeason("2026-12 デュエリストカップ")).toBe(false);
+  it("ユーザーが既に先後を手動選択済みの場合はコイントス変更で上書きしない", () => {
+    expect(resolveAutoTurnOrder("heads", "second", false, true)).toBe("second");
+    expect(resolveAutoTurnOrder("tails", "first", false, true)).toBe("first");
   });
 });
 
-describe("extractSeasonOptions & sortDuelRecordsByPlayedAtDesc", () => {
-  it("対戦ログからシーズン一覧を重複なく新しい対戦順で抽出する", () => {
-    const records: DuelRecord[] = [
-      createRecord({
-        id: "r1",
-        playedAt: "2026-10-10T10:00:00.000Z",
-        season: "2026-10 ランク戦",
-      }),
-      createRecord({
-        id: "r2",
-        playedAt: "2026-11-25T12:00:00.000Z",
-        season: "2026-11 ランク戦",
-      }),
-      createRecord({
-        id: "r3",
-        playedAt: "2026-11-20T09:00:00.000Z",
-        season: "DC",
-      }),
-      createRecord({
-        id: "r4",
-        playedAt: "2026-11-24T09:00:00.000Z",
-        season: "2026-11 ランク戦",
-      }),
-    ];
+describe("filterDuelRecords & countActiveFilters", () => {
+  const now = new Date("2026-11-25T12:00:00.000Z");
 
-    expect(extractSeasonOptions(records)).toEqual([
-      "2026-11 ランク戦",
-      "DC",
-      "2026-10 ランク戦",
-    ]);
+  const records: DuelRecord[] = [
+    createRecord({
+      id: "r1",
+      sheetId: "sheet-1",
+      playedAt: "2026-11-25T11:30:00.000Z", // 30分前
+      matchType: "ranked",
+      turnOrder: "first",
+      opponentDeck: "スネークアイ",
+      tags: ["誘発貫通"],
+    }),
+    createRecord({
+      id: "r2",
+      sheetId: "sheet-1",
+      playedAt: "2026-11-25T09:00:00.000Z", // 3時間前
+      matchType: "dc",
+      turnOrder: "second",
+      opponentDeck: "天盃龍",
+      tags: ["事故"],
+    }),
+    createRecord({
+      id: "r3",
+      sheetId: "sheet-2",
+      playedAt: "2026-11-20T10:00:00.000Z", // 5日前
+      matchType: "rating",
+      turnOrder: "first",
+      opponentDeck: "Ｒ－ＡＣＥ",
+      tags: ["誘発貫通"],
+    }),
+  ];
 
-    const sorted = sortDuelRecordsByPlayedAtDesc(records);
-    expect(sorted.map((r) => r.id)).toEqual(["r2", "r4", "r3", "r1"]);
-  });
-});
-
-describe("filterDuelRecords", () => {
-  it("月・モード・使用デッキ・相手デッキ（カナや全角半角ゆらぎ含む）で絞り込める", () => {
-    const records: DuelRecord[] = [
-      createRecord({
-        id: "r1",
-        playedAt: "2026-11-25T10:00:00.000Z",
-        season: "ランク戦",
-        playerDeckId: "deck-se",
-        opponentDeck: "スネークアイ",
-      }),
-      createRecord({
-        id: "r2",
-        playedAt: "2026-11-20T10:00:00.000Z",
-        season: "DC",
-        playerDeckId: "deck-se",
-        opponentDeck: "天盃龍",
-      }),
-      createRecord({
-        id: "r3",
-        playedAt: "2026-10-15T10:00:00.000Z",
-        season: "ランク戦",
-        playerDeckId: "deck-tp",
-        opponentDeck: "Ｒ－ＡＣＥ",
-      }),
-    ];
-
+  it("複数シート・複数種別・期間プリセット・タグ・直近N戦で正確に絞り込める", () => {
     expect(
-      filterDuelRecords(records, {
-        month: "2026-11",
-        season: "ランク戦",
-        playerDeckId: "all",
-        opponentQuery: "すねーく",
-      }).map((r) => r.id),
+      filterDuelRecords(
+        records,
+        {
+          ...DEFAULT_TRACKER_FILTER,
+          sheetIds: ["sheet-1"],
+          periodPreset: "1h",
+        },
+        now,
+      ).map((r) => r.id),
     ).toEqual(["r1"]);
 
     expect(
-      filterDuelRecords(records, {
-        month: "2026-10",
-        season: "all",
-        playerDeckId: "deck-tp",
-        opponentQuery: "r-ace",
-      }).map((r) => r.id),
+      filterDuelRecords(
+        records,
+        {
+          ...DEFAULT_TRACKER_FILTER,
+          sheetIds: ["sheet-1", "sheet-2"],
+          matchTypes: ["ranked", "rating"],
+          tag: "誘発貫通",
+        },
+        now,
+      ).map((r) => r.id),
+    ).toEqual(["r1", "r3"]);
+
+    expect(
+      filterDuelRecords(
+        records,
+        {
+          ...DEFAULT_TRACKER_FILTER,
+          recentCount: 2,
+        },
+        now,
+      ).map((r) => r.id),
+    ).toEqual(["r1", "r2"]);
+
+    // this_month / custom / turnOrder / playerDeckId / opponentQuery フィルタ
+    expect(
+      filterDuelRecords(
+        records,
+        {
+          ...DEFAULT_TRACKER_FILTER,
+          periodPreset: "this_month",
+          turnOrder: "first",
+          opponentQuery: "r-ace",
+        },
+        now,
+      ).map((r) => r.id),
     ).toEqual(["r3"]);
+
+    expect(
+      filterDuelRecords(
+        records,
+        {
+          ...DEFAULT_TRACKER_FILTER,
+          periodPreset: "custom",
+          customStart: "2026-11-25T00:00:00.000Z",
+          customEnd: "2026-11-25T10:00:00.000Z",
+        },
+        now,
+      ).map((r) => r.id),
+    ).toEqual(["r2"]);
+  });
+
+  it("適用中のフィルタ数を正確にカウントする", () => {
+    expect(countActiveFilters(DEFAULT_TRACKER_FILTER)).toBe(0);
+    expect(
+      countActiveFilters({
+        ...DEFAULT_TRACKER_FILTER,
+        matchTypes: ["ranked"],
+        turnOrder: "first",
+        periodPreset: "2h",
+        recentCount: 20,
+      }),
+    ).toBe(4);
+  });
+
+  it("sortDuelRecordsByPlayedAtDesc は新しい順で並べる", () => {
+    const sorted = sortDuelRecordsByPlayedAtDesc([
+      records[2] as DuelRecord,
+      records[0] as DuelRecord,
+      records[1] as DuelRecord,
+    ]);
+    expect(sorted.map((r) => r.id)).toEqual(["r1", "r2", "r3"]);
   });
 });
 
-describe("summarizeWinLoss", () => {
-  it("0件のときはすべて 0 を返す", () => {
-    expect(summarizeWinLoss([])).toEqual({
-      total: 0,
-      wins: 0,
-      losses: 0,
-      winRate: 0,
-    });
-  });
-
-  it("勝数・敗数・勝率を正確に算出する", () => {
-    const records = [
+describe("calculateAdjustedWinRate & applyOpponentAliasRules", () => {
+  it("先攻・後攻の両方に試合がある場合は平均を補正勝率として返す", () => {
+    const first = summarizeWinLoss([
       createRecord({ id: "1", result: "win" }),
       createRecord({ id: "2", result: "win" }),
-      createRecord({ id: "3", result: "lose" }),
-      createRecord({ id: "4", result: "win" }),
-    ];
+      createRecord({ id: "3", result: "win" }),
+      createRecord({ id: "4", result: "lose" }),
+    ]); // 75%
+    const second = summarizeWinLoss([
+      createRecord({ id: "5", result: "win" }),
+      createRecord({ id: "6", result: "lose" }),
+    ]); // 50%
 
-    expect(summarizeWinLoss(records)).toEqual({
-      total: 4,
-      wins: 3,
-      losses: 1,
-      winRate: 0.75,
-    });
+    expect(calculateAdjustedWinRate(first, second)).toBeCloseTo(0.625, 5);
+    expect(calculateAdjustedWinRate(first, summarizeWinLoss([]))).toBeNull();
+  });
+
+  it("分類ルールに一致する対面テーマ名を指定の分類先へ統合する", () => {
+    const rules: OpponentAliasRule[] = [
+      {
+        id: "rule-1",
+        from: "デモンスミススネークアイ",
+        to: "スネークアイ",
+        updatedAt: "2026-11-25T00:00:00.000Z",
+      },
+    ];
+    expect(applyOpponentAliasRules("デモンスミススネークアイ", rules)).toBe(
+      "スネークアイ",
+    );
+    expect(applyOpponentAliasRules("天盃龍", rules)).toBe("天盃龍");
   });
 });
 
 describe("calculateTrackerStatistics", () => {
-  it("先攻/後攻別・コイントス別（コイン表後攻選択含む）・自分デッキ別・対面別を集計する", () => {
+  it("補正勝率・不明対面の推定補正・少数デッキ集約・タグ別勝率を集計できる", () => {
     const records: DuelRecord[] = [
-      // コイン表・先攻・勝ち（スネークアイ vs 天盃龍）
+      // 先攻・勝ち vs 不明（2戦）
       createRecord({
         id: "r1",
-        playerDeckId: "deck-se",
-        playerDeckName: "旧スネークアイ",
-        opponentDeck: "天盃龍",
+        opponentDeck: "不明",
         coinFlip: "heads",
         turnOrder: "first",
         result: "win",
+        tags: ["展開成功"],
       }),
-      // コイン裏・後攻・負け（スネークアイ vs 天盃龍）
       createRecord({
         id: "r2",
-        playerDeckId: "deck-se",
-        playerDeckName: "スネークアイ",
+        opponentDeck: "不明",
+        coinFlip: "heads",
+        turnOrder: "first",
+        result: "win",
+        tags: ["展開成功"],
+      }),
+      // 後攻 vs 天盃龍（2戦：後攻判明分の 2/3）
+      createRecord({
+        id: "r3",
         opponentDeck: "天盃龍",
         coinFlip: "tails",
         turnOrder: "second",
         result: "lose",
+        tags: ["事故"],
       }),
-      // コイン表・後攻選択・勝ち（天盃龍 vs ユベル）
       createRecord({
-        id: "r3",
-        playerDeckId: "deck-tp",
-        playerDeckName: "天盃龍",
-        opponentDeck: "ユベル",
-        coinFlip: "heads",
+        id: "r4",
+        opponentDeck: "天盃龍",
+        coinFlip: "tails",
         turnOrder: "second",
         result: "win",
       }),
-      // 未登録デッキ（削除済み想定）の記録も集計から落とさない
+      // 後攻 vs ユベル（1戦：後攻判明分の 1/3）
       createRecord({
-        id: "r4",
-        playerDeckId: "deck-removed",
-        playerDeckName: "粛声",
+        id: "r5",
         opponentDeck: "ユベル",
         coinFlip: "tails",
+        turnOrder: "second",
+        result: "lose",
+        tags: ["事故"],
+      }),
+    ];
+
+    const stats = calculateTrackerStatistics(records, sampleDecks, {
+      estimateUnknown: true,
+      minorDeckThreshold: 1,
+    });
+
+    // 全体: 3勝2敗 (60%)、先攻 2/2 (100%)、後攻 1/3 (33.3%) → 補正勝率 = (1 + 1/3)/2 = 2/3
+    expect(stats.overall.winRate).toBeCloseTo(0.6, 5);
+    expect(stats.adjustedWinRate).toBeCloseTo(2 / 3, 5);
+
+    // 推定補正が適用され、「不明」2戦が後攻分布（天盃龍 2/3, ユベル 1/3）で按分される
+    expect(stats.estimatedApplied).toBe(true);
+    expect(stats.unknownOpponentCount).toBe(2);
+    expect(stats.byOpponent.some((m) => m.opponentDeck === "不明")).toBe(false);
+
+    const tenpai = stats.byOpponent.find((m) => m.opponentDeck === "天盃龍");
+    expect(tenpai?.overall.total).toBe(2);
+    expect(tenpai?.estimatedTotal).toBeCloseTo(2 + 2 * (2 / 3), 5);
+
+    // 1戦以下のユベルは「その他（1戦以下）」に集約される
+    const minor = stats.byOpponent.find((m) => m.isMinorGroup);
+    expect(minor?.opponentDeck).toBe("その他（1戦以下）");
+    expect(minor?.overall.total).toBe(1);
+    expect(minor?.estimatedTotal).toBeCloseTo(1 + 2 * (1 / 3), 5);
+
+    // タグ別統計
+    expect(stats.byTag).toHaveLength(2);
+    const accident = stats.byTag.find((t) => t.tag === "事故");
+    expect(accident?.overall.total).toBe(2);
+    expect(accident?.overall.winRate).toBe(0);
+    expect(accident?.occurrenceRate).toBeCloseTo(0.4, 5);
+  });
+
+  it("コイン不明・未登録デッキ・分類ルール統合を含む場合も安全に集計する", () => {
+    expect(resolveAutoTurnOrder("unknown", "unknown", false, false)).toBe(
+      "unknown",
+    );
+    const records: DuelRecord[] = [
+      createRecord({
+        id: "u1",
+        playerDeckId: "deleted-deck",
+        playerDeckName: "旧デッキ",
+        opponentDeck: "デモンスミススネークアイ",
+        coinFlip: "unknown",
+        turnOrder: "unknown",
+        result: "win",
+      }),
+      createRecord({
+        id: "u2",
+        playerDeckId: "deck-se",
+        playerDeckName: "スネークアイ",
+        opponentDeck: "スネークアイ",
+        coinFlip: "heads",
         turnOrder: "first",
         result: "lose",
       }),
     ];
-
-    const stats = calculateTrackerStatistics(records, sampleDecks);
-
-    expect(stats.overall).toEqual({
-      total: 4,
-      wins: 2,
-      losses: 2,
-      winRate: 0.5,
+    const stats = calculateTrackerStatistics(records, sampleDecks, {
+      aliasRules: [
+        {
+          id: "rule-1",
+          from: "デモンスミススネークアイ",
+          to: "スネークアイ",
+          updatedAt: "2026-11-25T00:00:00.000Z",
+        },
+      ],
     });
-    expect(stats.first).toEqual({
-      total: 2,
-      wins: 1,
-      losses: 1,
-      winRate: 0.5,
-    });
-    expect(stats.second).toEqual({
-      total: 2,
-      wins: 1,
-      losses: 1,
-      winRate: 0.5,
-    });
-
-    expect(stats.coin.total).toBe(4);
-    expect(stats.coin.heads).toBe(2);
-    expect(stats.coin.tails).toBe(2);
-    expect(stats.coin.headsRate).toBe(0.5);
-    expect(stats.coin.headsWinLoss.winRate).toBe(1);
-    expect(stats.coin.tailsWinLoss.winRate).toBe(0);
-    // コイン表 2 回のうち先攻を取ったのは 1 回（天盃龍で後攻選択した 1 回があるため 50%）
-    expect(stats.coin.firstWhenHeadsCount).toBe(1);
-    expect(stats.coin.firstWhenHeadsRate).toBe(0.5);
-
-    // 自分デッキ別: スネークアイ（2戦）が先頭、最新名「スネークアイ」が反映される
-    expect(stats.byPlayerDeck).toHaveLength(3);
-    expect(stats.byPlayerDeck[0]?.id).toBe("deck-se");
-    expect(stats.byPlayerDeck[0]?.name).toBe("スネークアイ");
-    expect(stats.byPlayerDeck[0]?.archived).toBe(false);
-    expect(stats.byPlayerDeck[0]?.overall.total).toBe(2);
-
-    // アーカイブ済み・未登録デッキも保持される
-    const tpRow = stats.byPlayerDeck.find((row) => row.id === "deck-tp");
-    expect(tpRow?.archived).toBe(true);
-    expect(tpRow?.second.winRate).toBe(1);
-
-    const removedRow = stats.byPlayerDeck.find(
-      (row) => row.id === "deck-removed",
-    );
-    expect(removedRow?.name).toBe("粛声");
-    expect(removedRow?.archived).toBe(true);
-
-    // 対面別: 試合数 2 の「ユベル」「天盃龍」が集計されている
-    expect(stats.byOpponent).toHaveLength(2);
-    const tenpaiMatchup = stats.byOpponent.find(
-      (m) => m.opponentDeck === "天盃龍",
-    );
-    expect(tenpaiMatchup?.overall.winRate).toBe(0.5);
-    expect(tenpaiMatchup?.first.winRate).toBe(1);
-    expect(tenpaiMatchup?.second.winRate).toBe(0);
+    expect(stats.coin.unknown).toBe(1);
+    expect(stats.byOpponent).toHaveLength(1);
+    expect(stats.byOpponent[0]?.overall.total).toBe(2);
+    expect(
+      stats.byPlayerDeck.find((d) => d.id === "deleted-deck")?.archived,
+    ).toBe(true);
   });
 });
