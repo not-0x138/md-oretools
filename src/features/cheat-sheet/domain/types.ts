@@ -91,9 +91,4 @@ export interface SearchMatchResult {
 }
 
 export type TierFilterValue =
-  | "all"
-  | "top"
-  | "tier3"
-  | "tier4"
-  | "tier5"
-  | "custom";
+  "all" | "top" | "tier3" | "tier4" | "tier5" | "custom";
