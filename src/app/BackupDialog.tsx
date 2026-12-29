@@ -156,7 +156,7 @@ export function BackupDialog({
       setPendingBackup(null);
       setPendingFileName("");
       setMessage(
-        `バックアップから復元しました（確率計算 ${imported.simulatorPresets}件 / カンペ ${imported.cheatSheetOverrides}件 / デッキ ${imported.playerDecks}件 / 戦績 ${imported.duelRecords}件 / 読取設定 ${imported.captureSettings}件）。`,
+        `バックアップから復元しました（確率計算 ${imported.simulatorPresets}件 / カンペ ${imported.cheatSheetOverrides}件 / シート ${imported.duelSheets}件 / デッキ ${imported.playerDecks}件 / 戦績 ${imported.duelRecords}件 / 読取設定 ${imported.captureSettings}件）。`,
       );
       onRestored();
     } catch {
@@ -241,7 +241,8 @@ export function BackupDialog({
             {currentCounts && (
               <p className="text-xs text-muted-foreground tabular-nums">
                 現在の保存件数：確率計算 {currentCounts.simulatorPresets}件 /
-                誘発カンペ {currentCounts.cheatSheetOverrides}件 / デッキ{" "}
+                誘発カンペ {currentCounts.cheatSheetOverrides}件 / シート{" "}
+                {currentCounts.duelSheets}件 / デッキ{" "}
                 {currentCounts.playerDecks}件 / 戦績 {currentCounts.duelRecords}
                 件 / 読取設定 {currentCounts.captureSettings}件
               </p>
@@ -280,7 +281,8 @@ export function BackupDialog({
                 </p>
                 <p className="text-xs text-muted-foreground tabular-nums">
                   含まれるデータ：確率計算 {pendingCounts.simulatorPresets}件 /
-                  誘発カンペ {pendingCounts.cheatSheetOverrides}件 / デッキ{" "}
+                  誘発カンペ {pendingCounts.cheatSheetOverrides}件 / シート{" "}
+                  {pendingCounts.duelSheets}件 / デッキ{" "}
                   {pendingCounts.playerDecks}件 / 戦績{" "}
                   {pendingCounts.duelRecords}件 / 読取設定{" "}
                   {pendingCounts.captureSettings}件

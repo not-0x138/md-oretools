@@ -42,9 +42,10 @@ import {
   type TurnOrderValue,
 } from "@/features/screen-capture";
 import {
-  DEFAULT_SEASON_LABEL,
+  MATCH_TYPE_LABELS,
+  MATCH_TYPE_OPTIONS,
+  type MatchType,
   RANK_PRESETS,
-  SEASON_EVENT_PRESETS,
   useTrackerStore,
 } from "@/features/tracker";
 import { useTransientMessage } from "@/shared/lib/useTransientMessage";
@@ -78,6 +79,7 @@ export function DuelModeView({
 }: DuelModeViewProps) {
   const { entries: cheatSheetEntries } = useCheatSheetDictionary();
   const {
+    activeSheetId,
     decks,
     records,
     saveRecord,
@@ -94,7 +96,7 @@ export function DuelModeView({
 
   const [selectedDeckId, setSelectedDeckId] = useState<string>("");
   const [quickDeckName, setQuickDeckName] = useState("");
-  const [season, setSeason] = useState(DEFAULT_SEASON_LABEL);
+  const [matchType, setMatchType] = useState<MatchType>("ranked");
   const [rank, setRank] = useState("");
   const [memo, setMemo] = useState("");
   const [showPreview, setShowPreview] = useState(false);
@@ -187,15 +189,20 @@ export function DuelModeView({
         return false;
       }
       const saved = await saveRecord({
+        sheetId: activeSheetId,
         playedAt: payload.playedAt,
-        season: season.trim() || DEFAULT_SEASON_LABEL,
-        rank: rank.trim(),
+        matchType,
+        rank: matchType === "ranked" ? rank.trim() : "",
+        rating: null,
+        dp: null,
         playerDeckId: selectedDeck.id,
         playerDeckName: selectedDeck.name,
         opponentDeck: payload.opponentDeck.trim() || "不明",
+        opponentDeckSize: null,
         coinFlip: payload.coinFlip,
         turnOrder: payload.turnOrder,
         result: payload.result,
+        tags: [],
         memo: payload.memo.trim(),
       });
       if (saved) {
@@ -207,7 +214,7 @@ export function DuelModeView({
       }
       return false;
     },
-    [rank, saveRecord, season, selectedDeck, showToast],
+    [activeSheetId, matchType, rank, saveRecord, selectedDeck, showToast],
   );
 
   const dispatchSessionEvent = useCallback((event: LiveSessionEvent) => {
@@ -607,11 +614,13 @@ export function DuelModeView({
                 </div>
                 <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-muted-foreground">
-                    シーズン / ランク帯
+                    対戦種別 / ランク帯
                   </span>
                   <span className="text-foreground">
-                    {season.trim() || DEFAULT_SEASON_LABEL}
-                    {rank.trim() ? ` / ${rank.trim()}` : ""}
+                    {MATCH_TYPE_LABELS[matchType]}
+                    {matchType === "ranked" && rank.trim()
+                      ? ` / ${rank.trim()}`
+                      : ""}
                   </span>
                 </div>
               </div>
@@ -891,18 +900,22 @@ export function DuelModeView({
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
                   <label
-                    htmlFor="duel-season"
+                    htmlFor="duel-match-type"
                     className="block text-xs font-medium"
                   >
-                    シーズン / イベント
+                    対戦種別
                   </label>
-                  <ComboboxInput
-                    id="duel-season"
-                    value={season}
-                    onChange={setSeason}
-                    options={SEASON_EVENT_PRESETS}
-                    placeholder="ランク戦"
-                  />
+                  <Select
+                    id="duel-match-type"
+                    value={matchType}
+                    onChange={(e) => setMatchType(e.target.value as MatchType)}
+                  >
+                    {MATCH_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </Select>
                 </div>
                 <div className="space-y-1">
                   <label
@@ -1079,8 +1092,17 @@ export function DuelModeView({
                           vs {rec.opponentDeck}
                         </span>
                         <span className="ml-1.5 text-[11px] text-muted-foreground">
-                          {rec.turnOrder === "first" ? "先攻" : "後攻"} /{" "}
-                          {rec.coinFlip === "heads" ? "表" : "裏"}
+                          {rec.turnOrder === "first"
+                            ? "先攻"
+                            : rec.turnOrder === "second"
+                              ? "後攻"
+                              : "先後不明"}{" "}
+                          /{" "}
+                          {rec.coinFlip === "heads"
+                            ? "表"
+                            : rec.coinFlip === "tails"
+                              ? "裏"
+                              : "コイン不明"}
                         </span>
                       </div>
                       <Badge

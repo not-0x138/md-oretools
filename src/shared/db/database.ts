@@ -20,7 +20,11 @@ type DatabaseNoticeListener = (notice: DatabaseNoticeType) => void;
 export class MdOretoolsDatabase extends Dexie {
   simulatorPresets!: EntityTable<StoredRecord, "id">;
   cheatSheetOverrides!: EntityTable<StoredRecord, "id">;
+  duelSheets!: EntityTable<StoredRecord, "id">;
   playerDecks!: EntityTable<StoredRecord, "id">;
+  opponentDecks!: EntityTable<StoredRecord, "id">;
+  duelTags!: EntityTable<StoredRecord, "id">;
+  opponentAliasRules!: EntityTable<StoredRecord, "id">;
   duelRecords!: EntityTable<StoredRecord, "id">;
   captureSettings!: EntityTable<StoredRecord, "id">;
 
@@ -45,6 +49,18 @@ export class MdOretoolsDatabase extends Dexie {
       simulatorPresets: "id, updatedAt",
       cheatSheetOverrides: "id, updatedAt",
       playerDecks: "id, updatedAt",
+      duelRecords: "id, updatedAt",
+      captureSettings: "id, updatedAt",
+    });
+
+    this.version(4).stores({
+      simulatorPresets: "id, updatedAt",
+      cheatSheetOverrides: "id, updatedAt",
+      duelSheets: "id, updatedAt",
+      playerDecks: "id, updatedAt",
+      opponentDecks: "id, updatedAt",
+      duelTags: "id, updatedAt",
+      opponentAliasRules: "id, updatedAt",
       duelRecords: "id, updatedAt",
       captureSettings: "id, updatedAt",
     });
