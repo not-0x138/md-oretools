@@ -105,56 +105,142 @@ async function fetchHtml(url) {
 }
 
 /**
- * Game8 環境最強ランキング早見表から Tier1〜Tier5 のテーマ一覧を抽出する。
+ * Game8「更新履歴」テーブルの最新エントリから Tier 変動をフォールバック抽出する。
+ * 早見表がクライアント描画ウィジェット等で静的 HTML から取得できない場合に使用する。
  */
-function parseDeckTierTable(html) {
-  const start = html.indexOf("環境最強ランキング早見表");
-  const end = html.indexOf("評価基準", start);
-  if (start < 0 || end < 0) {
-    return { updatedDate: null, tiers: [] };
+function parseDeckUpdateHistory(html) {
+  const start = html.indexOf("更新履歴</h3>");
+  if (start < 0) {
+    return { historyDate: null, tiers: [] };
   }
-
-  const updatedDate =
-    html.match(/最終更新日[：:]\s*([0-9]{4}\.[0-9]{2}\.[0-9]{2})/)?.[1] ?? null;
+  const end = html.indexOf("</table>", start);
+  if (end < 0) {
+    return { historyDate: null, tiers: [] };
+  }
 
   const section = html.slice(start, end);
-  const tierDefs = [
-    { key: "tier1", marker: "Tier1" },
-    { key: "tier2", marker: "Tier2" },
-    { key: "tier3", marker: "Tier3" },
-    { key: "tier4", marker: "Tier4" },
-    { key: "tier5", marker: "Tier5" },
-  ];
-
-  const tiers = [];
-  for (let i = 0; i < tierDefs.length; i += 1) {
-    const cur = tierDefs[i];
-    const next = tierDefs[i + 1];
-    const curIdx = section.indexOf(`>${cur.marker}<`);
-    if (curIdx < 0) {
-      continue;
-    }
-    const nextIdx = next
-      ? section.indexOf(`>${next.marker}<`, curIdx)
-      : section.length;
-    const slice = section.slice(curIdx, nextIdx > curIdx ? nextIdx : undefined);
-
-    const seen = new Set();
-    const decks = [];
-    for (const m of slice.matchAll(
-      /<a[^>]+href="(https:\/\/game8\.jp\/yugioh-masterduel\/\d+)"[^>]*>([\s\S]*?)<\/a>/gi,
-    )) {
-      const url = m[1];
-      const name = m[2].replace(/<[^>]+>/g, "").trim();
-      if (name && name !== "-" && !seen.has(url)) {
-        seen.add(url);
-        decks.push({ name, url, tier: cur.key });
-      }
-    }
-    tiers.push({ tier: cur.key, decks });
+  const rows = [...section.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
+  const latestRow = rows[1]?.[1];
+  if (!latestRow) {
+    return { historyDate: null, tiers: [] };
   }
 
-  return { updatedDate, tiers };
+  const cells = [...latestRow.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)];
+  const historyDate = cells[0]?.[1]?.replace(/<[^>]+>/g, "").trim() ?? null;
+  const bodyHtml = cells[1]?.[1] ?? "";
+
+  const grouped = new Map();
+  const seenUrls = new Set();
+  const entryRegex =
+    /<a[^>]+href="((?:https:\/\/game8\.jp)?\/yugioh-masterduel\/\d+)"[^>]*>([\s\S]*?)<\/a>[\s\S]{0,40}?【([^】]+)】/gi;
+
+  for (const m of bodyHtml.matchAll(entryRegex)) {
+    const rawUrl = m[1];
+    const url = rawUrl.startsWith("http")
+      ? rawUrl
+      : `https://game8.jp${rawUrl}`;
+    const name = m[2].replace(/<[^>]+>/g, "").trim();
+    const changeText = m[3].trim();
+    if (!name || seenUrls.has(url)) {
+      continue;
+    }
+
+    const toTierMatch =
+      changeText.match(/→\s*Tier\s*([1-5])/i) ??
+      changeText.match(/^Tier\s*([1-5])$/i);
+    let tier = null;
+    if (toTierMatch) {
+      tier = `tier${toTierMatch[1]}`;
+    } else if (/→\s*ランク外/.test(changeText)) {
+      tier = "other";
+    }
+    if (!tier) {
+      continue;
+    }
+
+    seenUrls.add(url);
+    if (!grouped.has(tier)) {
+      grouped.set(tier, []);
+    }
+    grouped.get(tier).push({ name, url, tier });
+  }
+
+  const tiers = [...grouped.entries()].map(([tier, decks]) => ({
+    tier,
+    decks,
+  }));
+
+  return { historyDate, tiers };
+}
+
+/**
+ * Game8 環境最強ランキング早見表から Tier1〜Tier5 のテーマ一覧を抽出する。
+ * 早見表がクライアント描画等で静的 HTML から取得できない場合は更新履歴へフォールバックする。
+ */
+function parseDeckTierTable(html) {
+  const updatedDate =
+    html.match(/最終更新日[：:]\s*([0-9]{4}\.[0-9]{2}\.[0-9]{2})/)?.[1] ?? null;
+  const start = html.indexOf("環境最強ランキング早見表");
+  const end = html.indexOf("評価基準", start);
+  const tiers = [];
+
+  if (start >= 0 && end >= 0) {
+    const section = html.slice(start, end);
+    const tierDefs = [
+      { key: "tier1", marker: "Tier1" },
+      { key: "tier2", marker: "Tier2" },
+      { key: "tier3", marker: "Tier3" },
+      { key: "tier4", marker: "Tier4" },
+      { key: "tier5", marker: "Tier5" },
+    ];
+
+    for (let i = 0; i < tierDefs.length; i += 1) {
+      const cur = tierDefs[i];
+      const next = tierDefs[i + 1];
+      const curIdx = section.indexOf(`>${cur.marker}<`);
+      if (curIdx < 0) {
+        continue;
+      }
+      const nextIdx = next
+        ? section.indexOf(`>${next.marker}<`, curIdx)
+        : section.length;
+      const slice = section.slice(
+        curIdx,
+        nextIdx > curIdx ? nextIdx : undefined,
+      );
+
+      const seen = new Set();
+      const decks = [];
+      for (const m of slice.matchAll(
+        /<a[^>]+href="(https:\/\/game8\.jp\/yugioh-masterduel\/\d+)"[^>]*>([\s\S]*?)<\/a>/gi,
+      )) {
+        const url = m[1];
+        const name = m[2].replace(/<[^>]+>/g, "").trim();
+        if (name && name !== "-" && !seen.has(url)) {
+          seen.add(url);
+          decks.push({ name, url, tier: cur.key });
+        }
+      }
+      tiers.push({ tier: cur.key, decks });
+    }
+  }
+
+  if (tiers.length > 0) {
+    return {
+      updatedDate,
+      tiers,
+      isFallbackFromHistory: false,
+      historyDate: null,
+    };
+  }
+
+  const fallback = parseDeckUpdateHistory(html);
+  return {
+    updatedDate,
+    tiers: fallback.tiers,
+    isFallbackFromHistory: true,
+    historyDate: fallback.historyDate,
+  };
 }
 
 /**
@@ -338,21 +424,26 @@ function buildReport({
     }
   }
 
-  // ローカルで Tier 1〜4 に設定されているが、最新の Tier 1〜5 表にも新登場セクションにも載っていない（ランク外降格）テーマを検知
-  for (const tpl of localTemplates) {
-    if (
-      TOP_TIERS.has(tpl.tier) &&
-      !matchedRemoteIds.has(tpl.id) &&
-      !seenChangedThemes.has(tpl.themeName)
-    ) {
-      tierChanges.push({
-        themeName: tpl.themeName,
-        localTier: tpl.tier,
-        remoteTier: "other",
-        ratingText: "ランク外",
-        url: DECK_RANKING_URL,
-      });
-      seenChangedThemes.add(tpl.themeName);
+  // 早見表の全件が取得できた場合のみ、未掲載テーマのランク外降格を検知する
+  // （クライアント描画等によるフォールバック時は全件比較できないため誤検知を防ぐ）
+  const hasFullTierTable =
+    !deckRanking.isFallbackFromHistory && deckRanking.tiers.length > 0;
+  if (hasFullTierTable) {
+    for (const tpl of localTemplates) {
+      if (
+        TOP_TIERS.has(tpl.tier) &&
+        !matchedRemoteIds.has(tpl.id) &&
+        !seenChangedThemes.has(tpl.themeName)
+      ) {
+        tierChanges.push({
+          themeName: tpl.themeName,
+          localTier: tpl.tier,
+          remoteTier: "other",
+          ratingText: "ランク外",
+          url: DECK_RANKING_URL,
+        });
+        seenChangedThemes.add(tpl.themeName);
+      }
     }
   }
 
@@ -373,6 +464,11 @@ function buildReport({
     `- 現在の登録テーマ数: ${localTemplates.length} 件`,
     `- デッキランキング参照元: ${DECK_RANKING_URL}（最終更新: ${deckRanking.updatedDate ?? "不明"}）`,
     `- 手札誘発ランキング参照元: ${HAND_TRAP_RANKING_URL}（最終更新: ${handTrapRanking.updatedDate ?? "不明"}）`,
+    ...(deckRanking.isFallbackFromHistory
+      ? [
+          `- 照合方式: 早見表がクライアント描画のため、最新更新履歴（${deckRanking.historyDate ?? "不明"}）からフォールバック照合`,
+        ]
+      : []),
     "",
   ];
 
