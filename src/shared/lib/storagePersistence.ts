@@ -1,7 +1,5 @@
 export type StoragePersistenceStatus =
-  | "persisted"
-  | "not-persisted"
-  | "unsupported";
+  "persisted" | "not-persisted" | "unsupported";
 
 export interface StorageManagerLike {
   persisted?: () => Promise<boolean>;

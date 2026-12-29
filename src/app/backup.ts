@@ -51,8 +51,7 @@ export interface BackupCounts {
 }
 
 export type ParseBackupResult =
-  | { ok: true; backup: AppBackup }
-  | { ok: false; error: string };
+  { ok: true; backup: AppBackup } | { ok: false; error: string };
 
 export interface AppBackupTables {
   simulatorPresets: StoredRecordTable;

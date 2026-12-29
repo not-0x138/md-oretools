@@ -17,11 +17,7 @@ import type { DatabaseNoticeType } from "@/shared/db/database";
 import { cn } from "@/shared/lib/cn";
 
 export type ToolId =
-  | "simulator"
-  | "cheat-sheet"
-  | "tracker"
-  | "screen-capture"
-  | "duel-mode";
+  "simulator" | "cheat-sheet" | "tracker" | "screen-capture" | "duel-mode";
 
 export interface NavItem {
   id: ToolId;
