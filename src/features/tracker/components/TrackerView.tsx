@@ -2,6 +2,8 @@ import {
   ArrowDown,
   BarChart3,
   ClipboardList,
+  Download,
+  ExternalLink,
   FileSpreadsheet,
   Layers,
   Plus,
@@ -30,15 +32,17 @@ import {
   UNKNOWN_OPPONENT_LABEL,
 } from "../domain/types";
 import { useTrackerStore } from "../hooks/useTrackerStore";
+import { CsvSyncPanel } from "./CsvSyncPanel";
 import { DeckManagerPanel } from "./DeckManagerPanel";
 import { DuelHistoryTable } from "./DuelHistoryTable";
 import { DuelRecordForm } from "./DuelRecordForm";
 import { MiniStatsCard } from "./MiniStatsCard";
+import { PopoutPortal, usePopoutWindow } from "./PopoutWindow";
 import { SheetManagerPanel } from "./SheetManagerPanel";
 import { TagManagerPanel } from "./TagManagerPanel";
 import { TrackerStatsPanel } from "./TrackerStatsPanel";
 
-type TrackerTab = "log" | "stats" | "sheets" | "decks" | "tags";
+type TrackerTab = "log" | "stats" | "sheets" | "decks" | "tags" | "csv";
 
 interface TrackerViewProps {
   opponentThemeSuggestions: readonly string[];
@@ -72,8 +76,12 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
     deleteOpponentDeck,
     addTag,
     deleteTag,
+    addAliasRule,
+    deleteAliasRule,
+    resetAliasRules,
     saveRecord,
     deleteRecord,
+    importCsvRows,
   } = useTrackerStore();
 
   const [activeTab, setActiveTab] = useState<TrackerTab>("log");
@@ -84,8 +92,27 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
   const [statsFilter, setStatsFilter] = useState<TrackerFilter>(
     DEFAULT_TRACKER_FILTER,
   );
+  const [minorDeckThreshold, setMinorDeckThreshold] = useState(0);
+  const [estimateUnknown, setEstimateUnknown] = useState(false);
+
   const { message: statusMessage, show: showStatusMessage } =
     useTransientMessage();
+
+  const miniStatsPopout = usePopoutWindow({
+    title: "戦績サマリー - md-oretools",
+    width: 640,
+    height: 280,
+  });
+  const formPopout = usePopoutWindow({
+    title: "対戦結果を記録 - md-oretools",
+    width: 620,
+    height: 540,
+  });
+  const historyPopout = usePopoutWindow({
+    title: "対戦履歴 - md-oretools",
+    width: 780,
+    height: 520,
+  });
 
   const activeSheets = useMemo(
     () => sheets.filter((s) => !s.archived),
@@ -121,8 +148,18 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
 
   const statsViewData = useMemo(
     () =>
-      calculateTrackerStatistics(statsFilteredRecords, decks, { aliasRules }),
-    [aliasRules, decks, statsFilteredRecords],
+      calculateTrackerStatistics(statsFilteredRecords, decks, {
+        aliasRules,
+        minorDeckThreshold,
+        estimateUnknown,
+      }),
+    [
+      aliasRules,
+      decks,
+      estimateUnknown,
+      minorDeckThreshold,
+      statsFilteredRecords,
+    ],
   );
 
   const deckNameMap = useMemo(
@@ -130,7 +167,6 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
     [decks],
   );
 
-  // 相手デッキ候補: 固定「不明」 + カスタムマスタ（非表示除外） + カンペ辞書 + 過去履歴
   const opponentOptions = useMemo<SearchableDeckOption[]>(() => {
     const byNorm = new Map<string, SearchableDeckOption>();
     const hiddenSet = new Set<string>();
@@ -209,6 +245,141 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
     }
   };
 
+  const handleOpenPopout = async (
+    popout: ReturnType<typeof usePopoutWindow>,
+  ) => {
+    const ok = await popout.open();
+    if (!ok) {
+      showStatusMessage(
+        "別ウィンドウを開けませんでした。ブラウザのポップアップ許可設定を確認してください。",
+      );
+    }
+  };
+
+  const miniStatsElement = (
+    <MiniStatsCard
+      sheetName={activeSheet?.name ?? DEFAULT_SHEET_NAME}
+      stats={activeSheetStats}
+      visible={miniStatsPopout.isOpen ? true : showMiniStats}
+      onToggleVisible={() => setShowMiniStats((prev) => !prev)}
+      headerAction={
+        miniStatsPopout.isOpen ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 px-2 text-xs"
+            onClick={miniStatsPopout.close}
+          >
+            元の画面に戻す
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-7 px-2 text-xs"
+            onClick={() => void handleOpenPopout(miniStatsPopout)}
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            別ウィンドウ
+          </Button>
+        )
+      }
+    />
+  );
+
+  const formElement = (
+    <DuelRecordForm
+      sheetId={activeSheet?.id ?? ""}
+      decks={decks}
+      opponentOptions={opponentOptions}
+      tags={tags}
+      editingRecord={editingRecord}
+      onSave={async (input, existingId) => {
+        const saved = await saveRecord(input, existingId);
+        if (saved) {
+          showStatusMessage(
+            existingId
+              ? "対戦ログを更新しました。"
+              : "対戦ログを記録しました。",
+          );
+        }
+        return saved;
+      }}
+      onCancelEdit={() => setEditingRecord(null)}
+      onQuickAddPlayerDeck={async (name) => {
+        const created = await addDeck({ name });
+        if (created) {
+          showStatusMessage(`デッキ「${created.name}」を登録しました。`);
+        }
+        return created;
+      }}
+      onQuickAddOpponentDeck={async (name) => {
+        await upsertOpponentDeck({ name });
+      }}
+      headerAction={
+        formPopout.isOpen ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={formPopout.close}
+          >
+            元の画面に戻す
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void handleOpenPopout(formPopout)}
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            別ウィンドウ
+          </Button>
+        )
+      }
+    />
+  );
+
+  const historyElement = (
+    <DuelHistoryTable
+      id="tracker-history-table"
+      records={activeSheetRecords}
+      deckNameMap={deckNameMap}
+      onEdit={(record) => {
+        setEditingRecord(record);
+        if (!formPopout.isOpen) {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      }}
+      onDelete={(record) => void handleDeleteRecord(record)}
+      headerAction={
+        historyPopout.isOpen ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={historyPopout.close}
+          >
+            元の画面に戻す
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void handleOpenPopout(historyPopout)}
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            別ウィンドウ
+          </Button>
+        )
+      }
+    />
+  );
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -280,6 +451,17 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
             <Tag className="h-4 w-4" />
             タグ ({tags.length})
           </Button>
+          <Button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "csv"}
+            size="sm"
+            variant={activeTab === "csv" ? "default" : "ghost"}
+            onClick={() => setActiveTab("csv")}
+          >
+            <Download className="h-4 w-4" />
+            CSV入出力
+          </Button>
         </div>
       </div>
 
@@ -317,6 +499,12 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
             戦績データを読み込んでいます...
           </CardContent>
         </Card>
+      ) : activeTab === "csv" ? (
+        <CsvSyncPanel
+          sheets={sheets}
+          records={sortedRecords}
+          onImportRows={importCsvRows}
+        />
       ) : activeTab === "sheets" ? (
         <SheetManagerPanel
           sheets={sheets}
@@ -460,7 +648,42 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
           }}
         />
       ) : activeTab === "stats" ? (
-        <TrackerStatsPanel stats={statsViewData} />
+        <TrackerStatsPanel
+          sheets={sheets}
+          decks={decks}
+          tags={tags}
+          aliasRules={aliasRules}
+          filter={statsFilter}
+          onChangeFilter={setStatsFilter}
+          minorDeckThreshold={minorDeckThreshold}
+          onChangeMinorDeckThreshold={setMinorDeckThreshold}
+          estimateUnknown={estimateUnknown}
+          onChangeEstimateUnknown={setEstimateUnknown}
+          onAddAliasRule={async (from, to) => {
+            const created = await addAliasRule(from, to);
+            if (created) {
+              showStatusMessage(
+                `対面分類ルール（${created.from} → ${created.to}）を追加しました。`,
+              );
+            }
+            return created;
+          }}
+          onDeleteAliasRule={async (id) => {
+            const ok = await deleteAliasRule(id);
+            if (ok) {
+              showStatusMessage("対面分類ルールを削除しました。");
+            }
+            return ok;
+          }}
+          onResetAliasRules={async () => {
+            const ok = await resetAliasRules();
+            if (ok) {
+              showStatusMessage("対面分類ルールをリセットしました。");
+            }
+            return ok;
+          }}
+          stats={statsViewData}
+        />
       ) : (
         <div className="space-y-4">
           {/* 記録先シート切替バー */}
@@ -556,55 +779,80 @@ export function TrackerView({ opponentThemeSuggestions }: TrackerViewProps) {
             </CardContent>
           </Card>
 
-          <MiniStatsCard
-            sheetName={activeSheet?.name ?? DEFAULT_SHEET_NAME}
-            stats={activeSheetStats}
-            visible={showMiniStats}
-            onToggleVisible={() => setShowMiniStats((prev) => !prev)}
-          />
+          {miniStatsPopout.isOpen ? (
+            <Card>
+              <CardContent className="flex items-center justify-between py-3 text-xs text-muted-foreground">
+                <span>
+                  戦績サマリーを別ウィンドウで表示中
+                  {miniStatsPopout.isAlwaysOnTop ? "（最前面固定）" : ""}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={miniStatsPopout.close}
+                >
+                  元の画面に戻す
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            miniStatsElement
+          )}
 
-          <DuelRecordForm
-            sheetId={activeSheet?.id ?? ""}
-            decks={decks}
-            opponentOptions={opponentOptions}
-            tags={tags}
-            editingRecord={editingRecord}
-            onSave={async (input, existingId) => {
-              const saved = await saveRecord(input, existingId);
-              if (saved) {
-                showStatusMessage(
-                  existingId
-                    ? "対戦ログを更新しました。"
-                    : "対戦ログを記録しました。",
-                );
-              }
-              return saved;
-            }}
-            onCancelEdit={() => setEditingRecord(null)}
-            onQuickAddPlayerDeck={async (name) => {
-              const created = await addDeck({ name });
-              if (created) {
-                showStatusMessage(`デッキ「${created.name}」を登録しました。`);
-              }
-              return created;
-            }}
-            onQuickAddOpponentDeck={async (name) => {
-              await upsertOpponentDeck({ name });
-            }}
-          />
+          {formPopout.isOpen ? (
+            <Card>
+              <CardContent className="flex items-center justify-between py-3 text-xs text-muted-foreground">
+                <span>
+                  対戦結果の記録フォームを別ウィンドウで表示中
+                  {formPopout.isAlwaysOnTop ? "（最前面固定）" : ""}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={formPopout.close}
+                >
+                  元の画面に戻す
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            formElement
+          )}
 
-          <DuelHistoryTable
-            id="tracker-history-table"
-            records={activeSheetRecords}
-            deckNameMap={deckNameMap}
-            onEdit={(record) => {
-              setEditingRecord(record);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            onDelete={(record) => void handleDeleteRecord(record)}
-          />
+          {historyPopout.isOpen ? (
+            <Card>
+              <CardContent className="flex items-center justify-between py-3 text-xs text-muted-foreground">
+                <span>
+                  対戦履歴を別ウィンドウで表示中
+                  {historyPopout.isAlwaysOnTop ? "（最前面固定）" : ""}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={historyPopout.close}
+                >
+                  元の画面に戻す
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            historyElement
+          )}
         </div>
       )}
+
+      {/* 別ウィンドウ用ポータル（タブを切り替えても開いている小窓を維持） */}
+      <PopoutPortal controller={miniStatsPopout}>
+        {miniStatsElement}
+      </PopoutPortal>
+      <PopoutPortal controller={formPopout}>{formElement}</PopoutPortal>
+      <PopoutPortal controller={historyPopout}>{historyElement}</PopoutPortal>
     </div>
   );
 }
